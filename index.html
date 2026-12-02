@@ -17,7 +17,7 @@ body.cfg{cursor:default}
 #stage video{position:absolute;left:0;top:0;width:1920px;height:1080px;background:#000}
 #vA{z-index:2}#vB{z-index:1}
 #bar,#badge{z-index:3}
-#capa{position:absolute;inset:0;background:#000;z-index:5}   /* cortina preta: so sai quando a abertura ja esta andando */
+#capa{position:absolute;inset:0;background:#000;z-index:5;transition:opacity .3s linear}   /* cortina preta: so sai quando a abertura ja esta andando */
 #bar{position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none;opacity:0}
 #barLayer{position:absolute;left:0;top:0;transform-origin:0 0}
 #badge{position:absolute;pointer-events:none;display:none;align-items:center;justify-content:center;
@@ -52,7 +52,7 @@ body.playing #dot{display:none}
 <div id="dot"></div>
 <div id="tap">Toque para começar</div>
 <div id="cfgBox">
-  <h2>Configurações <span style="font-weight:400;color:#888;font-size:14px">versão 2.5</span></h2>
+  <h2>Configurações <span style="font-weight:400;color:#888;font-size:14px">versão 2.6</span></h2>
   <label>Endereço dos vídeos</label><input id="cBase">
   <label>Chave dos vídeos</label><input id="cVk">
   <label>Canal (Ably)</label><input id="cCh">
@@ -175,7 +175,7 @@ let holdT=0;
 au.addEventListener('ended',()=>{ running=false; hold=true; try{B.pause();}catch(e){} if(PPT) document.title='SIMPSONS_PPT_PARADO'; clearTimeout(holdT); if(+cfg.auto>0) holdT=setTimeout(()=>{ if(hold) fim(); }, +cfg.auto*1000); });   // stays on the last frame until End/Esc
 
 function resetPlay(){   // back to the start of the piece (keeps what was received)
-  capa.style.display='block'; running=false; stallT=0; stalled=false; holdSync=0; switched=false; paused=false; warmed=false;
+  capa.style.display='block'; capa.style.opacity=1; running=false; stallT=0; stalled=false; holdSync=0; switched=false; paused=false; warmed=false;
   B.pause();
   A.pause(); if(A.currentTime>0.01){ A.addEventListener('seeked',()=>{ A.style.visibility='visible'; },{once:true}); } else A.style.visibility='visible';
   A.currentTime=0; A.playbackRate=1; B.playbackRate=1; au.pause(); au.currentTime=0; overlay(0); document.body.classList.remove('playing');
@@ -198,7 +198,7 @@ async function start(){
     // espera o primeiro quadro andando de verdade
     await new Promise(r=>{ const t=setTimeout(r,2000); if(A.requestVideoFrameCallback) A.requestVideoFrameCallback(()=>{ clearTimeout(t); r(); }); else A.addEventListener('playing',()=>{ clearTimeout(t); r(); },{once:true}); });
     au.currentTime=A.currentTime; await au.play();   // a musica entra junto com o video ja rodando
-    capa.style.display='none';
+    capa.style.opacity=0; setTimeout(()=>{ if(running) capa.style.display='none'; },350);   // abre suave, sem pulo
   }
   catch(e){ capa.style.display='none'; A.pause(); au.pause(); $('tap').textContent='Toque para começar  ['+(e.name||'')+': '+(e.message||'').slice(0,120)+' | v:'+A.readyState+'/'+(A.error?A.error.code:'-')+' a:'+au.readyState+'/'+(au.error?au.error.code:'-')+']'; $('tap').style.display='flex'; return; }
   running=true; document.body.classList.add('playing');
