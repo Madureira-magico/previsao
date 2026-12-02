@@ -136,7 +136,7 @@ A.addEventListener('ended',doSwitch);
 au.addEventListener('ended',()=>{ running=false; setTimeout(fim,600); });
 
 function resetPlay(){   // back to the start of the piece (keeps what was received)
-  running=false; switched=false;
+  running=false; switched=false; paused=false;
   B.pause(); B.style.visibility='hidden'; A.style.visibility='visible';
   A.pause(); A.currentTime=0; au.pause(); au.currentTime=0; overlay(0); document.body.classList.remove('playing');
   if(loaded){ try{ B.currentTime=0; }catch(e){} }
@@ -153,6 +153,13 @@ async function start(){
   catch(e){ A.pause(); au.pause(); $('tap').textContent='Toque para começar  ['+(e.name||'')+': '+(e.message||'').slice(0,120)+' | v:'+A.readyState+'/'+(A.error?A.error.code:'-')+' a:'+au.readyState+'/'+(au.error?au.error.code:'-')+']'; $('tap').style.display='flex'; return; }
   running=true; document.body.classList.add('playing');
   if(A.requestVideoFrameCallback) A.requestVideoFrameCallback(tickA);
+}
+let paused=false;
+function togglePause(){
+  if(!running) return;
+  const v=switched?B:A;
+  if(!paused){ paused=true; au.pause(); v.pause(); }
+  else { paused=false; v.currentTime=switched?au.currentTime-CUT/FPS:au.currentTime; Promise.all([au.play(),v.play()]).catch(()=>{}); }
 }
 let pptT=0;
 function fim(){ resetPlay(); clearInputs(); if(PPT){ clearTimeout(pptT); document.title='SIMPSONS_PPT_FINALIZADO'; pptT=setTimeout(()=>document.title='Previsão',3000); } }
@@ -198,6 +205,7 @@ $('bSave').onclick=()=>{ const chg=$('cCh').value.trim()!==cfg.ch;
 document.addEventListener('keydown',e=>{
   if($('cfgBox').style.display==='block'){ if(e.key==='Escape') $('bClose').onclick(); return; }
   if(e.key==='c'||e.key==='C') openCfg();
+  else if(e.key===' ' && running){ e.preventDefault(); togglePause(); }
   else if([' ','Enter','PageDown','ArrowRight'].includes(e.key) && !running) start();
   else if(e.key==='End' || e.key==='Escape') { if(running) fim(); }
 });
