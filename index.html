@@ -13,7 +13,8 @@ body.cfg{cursor:default}
 #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
 #stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;background:#000;overflow:hidden}
 #stage video{position:absolute;left:0;top:0;width:1920px;height:1080px;background:#000}
-#vB{visibility:hidden}
+#vA{z-index:2}#vB{z-index:1}
+#bar,#badge{z-index:3}
 #bar{position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none;opacity:0}
 #barLayer{position:absolute;left:0;top:0;transform-origin:0 0}
 #badge{position:absolute;pointer-events:none;display:none;align-items:center;justify-content:center;
@@ -103,15 +104,22 @@ setData(normData(cfg.date)||hoje());
 
 // ===== playback (music is the clock; video follows it) =====
 let running=false, switched=false, loaded=null;
+const padrao=()=>CARTAS.includes(cfg.card)?cfg.card:'4_copas';
 function loadEnding(c){ if(loaded===c) return; loaded=c; B.src=url('final_'+c+'.mp4'); B.load(); }
+let warmed=false;
+function warm(){   // ~1 s before the cut: wake the ending's decoder on its first frame
+  if(warmed) return; warmed=true;
+  if(!carta && loaded!==padrao()) loadEnding(padrao());
+  try{ B.currentTime=0; }catch(e){}
+}
 function doSwitch(){
   if(switched) return; switched=true;
-  if(!carta){ carta=CARTAS.includes(cfg.card)?cfg.card:'4_copas'; loadEnding(carta); ack('padrao'); }
-  const go=()=>{ B.currentTime=Math.max(0,au.currentTime-CUT/FPS);
-    const show=()=>{B.style.visibility='visible';A.style.visibility='hidden';};
-    if(B.requestVideoFrameCallback) B.requestVideoFrameCallback(show); else B.addEventListener('playing',show,{once:true});
-    B.play().catch(()=>{}); };
-  if(B.readyState>=2) go(); else B.addEventListener('loadeddata',go,{once:true});
+  if(!carta){ carta=padrao(); loadEnding(carta); ack('padrao'); }
+  const tgt=Math.max(0,au.currentTime-CUT/FPS); if(Math.abs(B.currentTime-tgt)>0.25){ try{ B.currentTime=tgt; }catch(e){} }
+  const show=()=>{A.style.visibility='hidden';};
+  if(B.requestVideoFrameCallback) B.requestVideoFrameCallback(show); else B.addEventListener('playing',show,{once:true});
+  const tryPlay=(k)=>B.play().catch((e)=>{ console.log('Bplay',e.name); if(k<20) setTimeout(()=>tryPlay(k+1),50); });
+  tryPlay(0);
 }
 // overlays follow the frame on screen
 function overlay(n){   // n = frame of the full 41 s piece
@@ -125,25 +133,37 @@ function overlay(n){   // n = frame of the full 41 s piece
   badge.style.display = n>=BADGE_ON ? 'flex':'none';
 }
 function tickA(now,meta){ if(!running) return; const n=Math.round(meta.mediaTime*FPS); overlay(n);
-  if(n>=CUT-2){ doSwitch(); return; } A.requestVideoFrameCallback(tickA); }
-setInterval(()=>{   // keep video locked to the music + fallback timing
-  if(!running||au.paused) return;
-  const v=switched?B:A, target=switched?au.currentTime-CUT/FPS:au.currentTime;
-  if(v.readyState>=2 && Math.abs(v.currentTime-target)>0.1) v.currentTime=target;
-  if(!A.requestVideoFrameCallback){ overlay(Math.round(au.currentTime*FPS)); if(!switched && au.currentTime>=CUT/FPS-2/FPS) doSwitch(); }
-},100);
+  if(n>=CUT-60) warm();
+  if(switched) return; A.requestVideoFrameCallback(tickA); }
+function clock(){   // the music is the master clock
+  if(running && !au.paused){
+    const t=au.currentTime;
+    if(!switched){ if(t>=CUT/FPS-1) warm(); if(t>=CUT/FPS-0.5/FPS) doSwitch(); }
+    const v=switched?B:A, target=switched?t-CUT/FPS:t;
+    if(v.readyState>=2 && !v.paused){
+      const d=v.currentTime-target;
+      if(Math.abs(d)>0.5){ v.currentTime=target; v.playbackRate=1; }        // far off: jump
+      else v.playbackRate=Math.min(1.1,Math.max(0.9,1-d*0.8));               // close: catch up smoothly, no stutter
+    }
+    if(!A.requestVideoFrameCallback) overlay(Math.round(t*FPS));
+  }
+  requestAnimationFrame(clock);
+}
+requestAnimationFrame(clock);
 A.addEventListener('ended',doSwitch);
-au.addEventListener('ended',()=>{ running=false; setTimeout(fim,600); });
+let hold=false, pend=null;
+au.addEventListener('ended',()=>{ running=false; hold=true; try{B.pause();}catch(e){} });   // stays on the last frame until End/Esc
 
 function resetPlay(){   // back to the start of the piece (keeps what was received)
-  running=false; switched=false; paused=false;
-  B.pause(); B.style.visibility='hidden'; A.style.visibility='visible';
-  A.pause(); A.currentTime=0; au.pause(); au.currentTime=0; overlay(0); document.body.classList.remove('playing');
+  running=false; switched=false; paused=false; warmed=false;
+  B.pause();
+  A.pause(); if(A.currentTime>0.01){ A.addEventListener('seeked',()=>{ A.style.visibility='visible'; },{once:true}); } else A.style.visibility='visible';
+  A.currentTime=0; A.playbackRate=1; B.playbackRate=1; au.pause(); au.currentTime=0; overlay(0); document.body.classList.remove('playing');
   if(loaded){ try{ B.currentTime=0; }catch(e){} }
 }
 function clearInputs(){   // after a showing: wait for the next one, clean, with the default date
   carta=null; loaded=null; B.removeAttribute('src'); B.load();
-  setData(normData(cfg.date)||hoje()); dot.classList.remove('rec'); updInfo();
+  setData(normData(cfg.date)||hoje()); dot.classList.remove('rec'); loadEnding(padrao()); updInfo();
 }
 async function start(){
   if(running) return;
@@ -162,9 +182,9 @@ function togglePause(){
   else { paused=false; v.currentTime=switched?au.currentTime-CUT/FPS:au.currentTime; Promise.all([au.play(),v.play()]).catch(()=>{}); }
 }
 let pptT=0;
-function fim(){ resetPlay(); clearInputs(); if(PPT){ clearTimeout(pptT); document.title='SIMPSONS_PPT_FINALIZADO'; pptT=setTimeout(()=>document.title='Previsão',3000); } }
+function fim(){ hold=false; resetPlay(); clearInputs(); if(pend){ const p=pend; pend=null; receive(p); } if(PPT){ clearTimeout(pptT); document.title='SIMPSONS_PPT_FINALIZADO'; pptT=setTimeout(()=>document.title='Previsão',3000); } }
 $('tap').onclick=start;
-$('wrap').addEventListener('click',()=>{ if(!running && $('cfgBox').style.display!=='block') start(); });
+$('wrap').addEventListener('click',()=>{ if(!running && !hold && $('cfgBox').style.display!=='block') start(); });
 ['error','canplay','loadeddata'].forEach(ev=>{A.addEventListener(ev,updInfo);au.addEventListener(ev,updInfo);});
 
 // ===== messages from the app (Ably) =====
@@ -172,6 +192,7 @@ let chan=null, ably=null;
 function ack(status){ if(chan) chan.publish('recebido',{status,carta,data,t:Date.now()}).catch(()=>{}); }
 function receive(d){
   if(!d||typeof d!=='object') return;
+  if(hold){ pend=Object.assign(pend||{},d); ack('guardado'); return; }
   let st=[];
   if(d.data){ const nd=normData(d.data); const tarde=running && Math.round(au.currentTime*FPS)>=FX;
     if(nd && !tarde){ setData(nd); st.push('data'); } else if(nd) st.push('data_tarde'); }
@@ -180,7 +201,7 @@ function receive(d){
   if(st.some(x=>x==='data'||x==='carta')) dot.classList.add('rec');
   ack(st.join(',')||'invalido'); updInfo();
 }
-window.__previsao={receive,start,fim};   // used by the training page / tests
+window.__previsao={receive,start,fim,st:()=>({running,switched,paused,carta,loaded,Brs:B.readyState,Bsrc:B.currentSrc.split('/').pop()})};   // used by the training page / tests
 function connect(){
   try{ if(ably) ably.close(); }catch(e){} ably=chan=null; dot.style.background='#555';
   if(!cfg.key||!(window.Ably||window.AblyPubSub)) return;
@@ -206,11 +227,11 @@ document.addEventListener('keydown',e=>{
   if($('cfgBox').style.display==='block'){ if(e.key==='Escape') $('bClose').onclick(); return; }
   if(e.key==='c'||e.key==='C') openCfg();
   else if(e.key===' ' && running){ e.preventDefault(); togglePause(); }
-  else if([' ','Enter','PageDown','ArrowRight'].includes(e.key) && !running) start();
-  else if(e.key==='End' || e.key==='Escape') { if(running) fim(); }
+  else if([' ','Enter','PageDown','ArrowRight'].includes(e.key) && !running && !hold) start();
+  else if(e.key==='End' || e.key==='Escape') { if(running||hold) fim(); }
 });
 
-function prep(){ A.src=url('abertura.mp4'); au.src=url('trilha.m4a'); A.load(); au.load(); }
+function prep(){ A.src=url('abertura.mp4'); au.src=url('trilha.m4a'); A.load(); au.load(); loaded=null; loadEnding(carta||padrao()); }
 prep(); connect(); overlay(0); updInfo();
 if(PPT){ setTimeout(start,300); }
 }
