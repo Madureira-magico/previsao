@@ -48,7 +48,7 @@ body.playing #dot{display:none}
 <div id="dot"></div>
 <div id="tap">Toque para começar</div>
 <div id="cfgBox">
-  <h2>Configurações <span style="font-weight:400;color:#888;font-size:14px">versão 1.8</span></h2>
+  <h2>Configurações <span style="font-weight:400;color:#888;font-size:14px">versão 1.9</span></h2>
   <label>Endereço dos vídeos</label><input id="cBase">
   <label>Chave dos vídeos</label><input id="cVk">
   <label>Canal (Ably)</label><input id="cCh">
@@ -185,7 +185,7 @@ function togglePause(){
   else { paused=false; v.currentTime=switched?au.currentTime-CUT/FPS:au.currentTime; Promise.all([au.play(),v.play()]).catch(()=>{}); }
 }
 let pptT=0;
-function fim(){ clearTimeout(holdT); hold=false; resetPlay(); clearInputs(); if(pend){ const p=pend; pend=null; receive(p); } if(PPT){ clearTimeout(pptT); document.title='SIMPSONS_PPT_FINALIZADO'; pptT=setTimeout(()=>document.title='Previsão',3000); } }
+function fim(){ try{ localStorage.setItem(LSC,String(Date.now())); }catch(e){} clearTimeout(holdT); hold=false; resetPlay(); clearInputs(); if(pend){ const p=pend; pend=null; receive(p); } if(PPT){ clearTimeout(pptT); document.title='SIMPSONS_PPT_FINALIZADO'; pptT=setTimeout(()=>document.title='Previsão',3000); } }
 $('tap').onclick=start;
 $('wrap').addEventListener('click',()=>{ if(!running && !hold && $('cfgBox').style.display!=='block') start(); });
 ['error','canplay','loadeddata'].forEach(ev=>{A.addEventListener(ev,updInfo);au.addEventListener(ev,updInfo);});
@@ -202,7 +202,23 @@ function receive(d){
   if(d.carta){ const c=String(d.carta).toLowerCase().replace('as_','A_').replace(/^a_/,'A_');
     if(CARTAS.includes(c)){ if(switched){ st.push('carta_tarde'); } else { carta=c; loadEnding(c); st.push('carta'); } } }
   if(st.some(x=>x==='data'||x==='carta')) dot.classList.add('rec');
+  if(d.pend) st.push('pendente');
   ack(st.join(',')||'invalido'); updInfo();
+}
+const LSC='previsao_consumido';
+async function buscarPendente(){
+  if(!/^https?:/.test(cfg.base)) return;
+  try{
+    const ctl=new AbortController(), tm=setTimeout(()=>ctl.abort(),1000);
+    let b=cfg.base; if(!b.endsWith('/')) b+='/';
+    const r=await fetch(b+'pendente',{cache:'no-store',signal:ctl.signal}); clearTimeout(tm);
+    const p=await r.json(); const lim=Date.now()-30*60e3;
+    let cons=0; try{ cons=+(localStorage.getItem(LSC)||0); }catch(e){}
+    const d={pend:1};
+    if(p.data && p.td>lim && p.td>cons) d.data=p.data;
+    if(p.carta && p.tc>lim && p.tc>cons) d.carta=p.carta;
+    if(d.data||d.carta) receive(d);
+  }catch(e){}
 }
 window.__previsao={receive,start,fim,st:()=>({running,switched,paused,carta,loaded,Brs:B.readyState,Bsrc:B.currentSrc.split('/').pop()})};   // used by the training page / tests
 function connect(){
@@ -237,7 +253,7 @@ document.addEventListener('keydown',e=>{
 
 function prep(){ A.src=url('abertura.mp4'); au.src=url('trilha.m4a'); A.load(); au.load(); loaded=null; loadEnding(carta||padrao()); }
 prep(); connect(); overlay(0); updInfo();
-if(PPT){ setTimeout(start,300); }
+buscarPendente().finally(()=>{ if(PPT) setTimeout(start,100); });
 }
 </script>
 </body>

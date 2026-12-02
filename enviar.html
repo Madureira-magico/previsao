@@ -82,6 +82,7 @@ const KEY='-WkBxA.FUModg:DGe6U1wyeEuOu4_3iuubjnS144Ol3ojOlTb9mmqgmv0', CH=Q.get(
 const VK=['A','2','3','4','5','6','7','8','9','10','valete','dama','rei'];
 const curto=c=>{ if(!c) return ''; const [x,y]=c.split('_'); const i=VK.indexOf(x), j=N.findIndex(z=>z[0]===y); return i<0||j<0?c:V[i]+N[j][1]; };
 let ch=null, telao=false, ultimo=null;
+const W='https://previsao-porteiro.comercial-ddd.workers.dev/pendente';
 con('net');
 try{
   const ably=window.AblyPubSub?AblyPubSub.createClient({key:KEY,clientId:'assistente',echoMessages:false}):new Ably.Realtime({key:KEY,clientId:'assistente',echoMessages:false});
@@ -96,16 +97,21 @@ try{
     else if(s==='padrao') ack('Nenhuma carta chegou – entrou a carta padrão','#e90');
     else if(s==='guardado') ack('✓ Telão guardou para a próxima apresentação','#3c3');
     else if(s==='invalido') ack('Telão não entendeu o envio','#e33');
-    else ack('✓ Telão recebeu'+(meu?'':' do mágico')+': '+[d.data,curto(d.carta)].filter(Boolean).join(' · '),'#3c3');
+    else ack('✓ Telão recebeu'+(s.includes('pendente')?'':(meu?'':' do mágico'))+': '+[d.data,curto(d.carta)].filter(Boolean).join(' · '),'#3c3');
     ultimo=null; });
 }catch(e){ con('net'); }
 $('env').onclick=async()=>{
-  if(!ch){ ack('Sem conexão','#e33'); return; }
-  if(!telao){ ack('Não enviado – abra o telão primeiro','#e33'); return; }
   const msg={}, d=dataOk(); if(d) msg.data=d; if(v!==null&&n!==null) msg.carta=VK[v]+'_'+N[n][0];
-  ack('Enviando…','#aaa'); ultimo=Date.now();
-  try{ await ch.publish('previsao',msg); setTimeout(()=>{ if(ultimo) ack('Enviado, mas o telão não respondeu','#e90'); },4000); }
-  catch(e){ ack('Não enviou: '+e.message,'#e33'); }
+  ack('Enviando…','#aaa');
+  let guardou=false;
+  try{ const r=await fetch(W,{method:'POST',body:JSON.stringify(msg)}); guardou=r.ok; }catch(e){}
+  if(ch && telao){
+    ultimo=Date.now();
+    try{ await ch.publish('previsao',msg); setTimeout(()=>{ if(ultimo) ack('Enviado, mas o telão não respondeu','#e90'); },4000); }
+    catch(e){ ack(guardou?'✓ Guardado – o telão recebe quando abrir':'Não enviou: '+e.message, guardou?'#3c3':'#e33'); }
+  } else {
+    ack(guardou?'✓ Guardado – o telão recebe quando abrir':'Não enviou – sem internet', guardou?'#3c3':'#e33');
+  }
 };
 draw();
 }
