@@ -48,7 +48,7 @@ body.playing #dot{display:none}
 <div id="dot"></div>
 <div id="tap">Toque para começar</div>
 <div id="cfgBox">
-  <h2>Configurações <span style="font-weight:400;color:#888;font-size:14px">versão 1.5</span></h2>
+  <h2>Configurações <span style="font-weight:400;color:#888;font-size:14px">versão 1.6</span></h2>
   <label>Endereço dos vídeos</label><input id="cBase">
   <label>Chave dos vídeos</label><input id="cVk">
   <label>Canal (Ably)</label><input id="cCh">
@@ -153,7 +153,8 @@ function clock(){   // the music is the master clock
 requestAnimationFrame(clock);
 A.addEventListener('ended',doSwitch);
 let hold=false, pend=null;
-au.addEventListener('ended',()=>{ running=false; hold=true; try{B.pause();}catch(e){} });   // stays on the last frame until End/Esc
+let holdT=0;
+au.addEventListener('ended',()=>{ running=false; hold=true; try{B.pause();}catch(e){} clearTimeout(holdT); if(PPT) holdT=setTimeout(()=>{ if(hold) fim(); }, 60000); });   // stays on the last frame until End/Esc
 
 function resetPlay(){   // back to the start of the piece (keeps what was received)
   running=false; switched=false; paused=false; warmed=false;
@@ -183,7 +184,7 @@ function togglePause(){
   else { paused=false; v.currentTime=switched?au.currentTime-CUT/FPS:au.currentTime; Promise.all([au.play(),v.play()]).catch(()=>{}); }
 }
 let pptT=0;
-function fim(){ hold=false; resetPlay(); clearInputs(); if(pend){ const p=pend; pend=null; receive(p); } if(PPT){ clearTimeout(pptT); document.title='SIMPSONS_PPT_FINALIZADO'; pptT=setTimeout(()=>document.title='Previsão',3000); } }
+function fim(){ clearTimeout(holdT); hold=false; resetPlay(); clearInputs(); if(pend){ const p=pend; pend=null; receive(p); } if(PPT){ clearTimeout(pptT); document.title='SIMPSONS_PPT_FINALIZADO'; pptT=setTimeout(()=>document.title='Previsão',3000); } }
 $('tap').onclick=start;
 $('wrap').addEventListener('click',()=>{ if(!running && !hold && $('cfgBox').style.display!=='block') start(); });
 ['error','canplay','loadeddata'].forEach(ev=>{A.addEventListener(ev,updInfo);au.addEventListener(ev,updInfo);});
@@ -230,6 +231,7 @@ document.addEventListener('keydown',e=>{
   else if(e.key===' ' && running){ e.preventDefault(); togglePause(); }
   else if([' ','Enter','PageDown','ArrowRight'].includes(e.key) && !running && !hold) start();
   else if(e.key==='End' || e.key==='Escape') { if(running||hold) fim(); }
+  else if(hold && ['ArrowRight','PageDown','ArrowDown',' ','Enter'].includes(e.key)) { e.preventDefault(); fim(); }
 });
 
 function prep(){ A.src=url('abertura.mp4'); au.src=url('trilha.m4a'); A.load(); au.load(); loaded=null; loadEnding(carta||padrao()); }
