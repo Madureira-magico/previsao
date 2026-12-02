@@ -50,7 +50,7 @@ body.playing #dot{display:none}
 <div id="dot"></div>
 <div id="tap">Toque para começar</div>
 <div id="cfgBox">
-  <h2>Configurações <span style="font-weight:400;color:#888;font-size:14px">versão 2.2</span></h2>
+  <h2>Configurações <span style="font-weight:400;color:#888;font-size:14px">versão 2.3</span></h2>
   <label>Endereço dos vídeos</label><input id="cBase">
   <label>Chave dos vídeos</label><input id="cVk">
   <label>Canal (Ably)</label><input id="cCh">
@@ -175,8 +175,18 @@ async function start(){
   if(running) return;
   resetPlay(); $('tap').style.display='none';
   try{ await document.fonts.load('130px Anton'); }catch(e){}
-  try{ await Promise.all([au.play(),A.play()]); }
-  catch(e){ A.pause(); au.pause(); $('tap').textContent='Toque para começar  ['+(e.name||'')+': '+(e.message||'').slice(0,120)+' | v:'+A.readyState+'/'+(A.error?A.error.code:'-')+' a:'+au.readyState+'/'+(au.error?au.error.code:'-')+']'; $('tap').style.display='flex'; return; }
+  // espera ter video e musica carregados (no maximo 4 s) antes de soltar
+  await new Promise(r=>{ const ok=()=>A.readyState>=3&&au.readyState>=3; if(ok()) return r();
+    const t=setTimeout(fim_,4000); function fim_(){ clearTimeout(t); A.removeEventListener('canplay',chk); au.removeEventListener('canplay',chk); r(); }
+    function chk(){ if(ok()) fim_(); } A.addEventListener('canplay',chk); au.addEventListener('canplay',chk); });
+  A.style.opacity=0;   // nada de quadro parado: o filme so aparece quando ja esta andando
+  try{
+    await A.play();
+    await new Promise(r=>{ const t=setTimeout(r,1500); if(A.requestVideoFrameCallback) A.requestVideoFrameCallback(()=>{ clearTimeout(t); r(); }); else A.addEventListener('playing',()=>{ clearTimeout(t); r(); },{once:true}); });
+    au.currentTime=A.currentTime; await au.play();   // a musica entra junto com o video ja rodando
+    A.style.opacity=1;
+  }
+  catch(e){ A.style.opacity=1; A.pause(); au.pause(); $('tap').textContent='Toque para começar  ['+(e.name||'')+': '+(e.message||'').slice(0,120)+' | v:'+A.readyState+'/'+(A.error?A.error.code:'-')+' a:'+au.readyState+'/'+(au.error?au.error.code:'-')+']'; $('tap').style.display='flex'; return; }
   running=true; document.body.classList.add('playing');
   if(A.requestVideoFrameCallback) A.requestVideoFrameCallback(tickA);
 }
