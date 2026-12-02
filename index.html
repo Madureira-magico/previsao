@@ -74,7 +74,7 @@ const NOME=c=>{const [v,n]=c.split('_');return ({A:'Ás',valete:'Valete',dama:'D
 const Q=new URLSearchParams(location.search), LS='previsao_cfg', PPT=Q.get('ppt')==='1';
 const cfg=Object.assign({base:'videos/',vk:'',ch:'relogio:simpsons',key:'-WkBxA.FUModg:DGe6U1wyeEuOu4_3iuubjnS144Ol3ojOlTb9mmqgmv0',card:'4_copas',date:''},
   (()=>{try{return JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){return {}}})());
-if(Q.get('base')) cfg.base=Q.get('base'); if(Q.get('k')) cfg.vk=Q.get('k');
+if(Q.get('base')) cfg.base=Q.get('base'); if(Q.get('k')){ cfg.vk=Q.get('k'); try{localStorage.setItem(LS,JSON.stringify(cfg))}catch(e){} }
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(cfg))}catch(e){}};
 const url=f=>{let b=cfg.base; if(b && !b.endsWith('/')) b+='/'; return b+f+(cfg.vk?('?k='+encodeURIComponent(cfg.vk)):'');};
 
