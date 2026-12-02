@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Treino Previsão</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#111;color:#eee;font:16px/1.4 system-ui,-apple-system,sans-serif;padding:14px 12px 30px}
+h1{font-size:18px;margin:0 0 4px}
+#st{font-size:13px;color:#999;margin-bottom:12px}
+#st b{color:#3c3}
+.sec{margin:14px 0 6px;color:#aaa;font-size:13px}
+.grid{display:grid;gap:6px}
+#dias{grid-template-columns:repeat(7,1fr)}
+#meses{grid-template-columns:repeat(6,1fr)}
+#cartas{grid-template-columns:repeat(13,1fr);gap:4px}
+button{font:inherit;min-height:44px;border-radius:8px;border:1px solid #333;background:#1e1e1e;color:#eee;padding:0}
+button.on{background:#c8202a;border-color:#c8202a;color:#fff}
+#cartas button{min-height:40px;font-size:14px;padding:0}
+.r{color:#e44}
+.ok{background:#2a7a2a;border-color:#2a7a2a}
+#env{width:100%;margin-top:16px;font-size:18px;min-height:54px;background:#c8202a;border-color:#c8202a;color:#fff}
+#res{margin-top:10px;font-size:14px;color:#ccc;min-height:1.4em}
+@media(max-width:560px){#cartas{grid-template-columns:repeat(7,1fr)}}
+</style>
+</head>
+<body>
+<h1>Treino – Previsão dos Simpsons</h1>
+<div id="st">Conectando…</div>
+<div class="sec">Data: <b id="dSel"></b></div>
+<div class="grid" id="dias"></div>
+<div class="grid" id="meses" style="margin-top:6px"></div>
+<div class="sec">Carta: <b id="cSel">nenhuma</b></div>
+<div class="grid" id="cartas"></div>
+<button id="env">ENVIAR</button>
+<div id="res"></div>
+<script src="ably.min.js"></script>
+<script>
+{
+const KEY='-WkBxA.FUModg:DGe6U1wyeEuOu4_3iuubjnS144Ol3ojOlTb9mmqgmv0', CH=new URLSearchParams(location.search).get('ch')||'relogio:simpsons';
+const MESES=['JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV','DEZ'];
+const NAIPES=[['paus','♣',''],['copas','♥','r'],['ouros','♦','r'],['espadas','♠','']];
+const VAL=[['A','A'],['2','2'],['3','3'],['4','4'],['5','5'],['6','6'],['7','7'],['8','8'],['9','9'],['10','10'],['valete','J'],['dama','Q'],['rei','K']];
+const $=id=>document.getElementById(id);
+const now=new Date(); let dia=now.getDate(), mes=now.getMonth(), carta=null;
+$('dias').innerHTML=Array.from({length:31},(_,i)=>`<button data-d="${i+1}">${i+1}</button>`).join('');
+$('meses').innerHTML=MESES.map((m,i)=>`<button data-m="${i}">${m}</button>`).join('');
+$('cartas').innerHTML=NAIPES.map(([n,s,c])=>VAL.map(([v,l])=>`<button data-c="${v}_${n}" class="${c?'':''}"><span class="${c}">${l}${s}</span></button>`).join('')).join('');
+const nome=c=>{const [v,n]=c.split('_');return ({A:'Ás',valete:'Valete',dama:'Dama',rei:'Rei'}[v]||v)+' de '+n;};
+function draw(){
+  document.querySelectorAll('#dias button').forEach(b=>b.classList.toggle('on',+b.dataset.d===dia));
+  document.querySelectorAll('#meses button').forEach(b=>b.classList.toggle('on',+b.dataset.m===mes));
+  document.querySelectorAll('#cartas button').forEach(b=>b.classList.toggle('on',b.dataset.c===carta));
+  $('dSel').textContent=dia+' '+MESES[mes]; $('cSel').textContent=carta?nome(carta):'nenhuma';
+}
+document.addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.d) dia=+b.dataset.d; else if(b.dataset.m) mes=+b.dataset.m; else if(b.dataset.c) carta=b.dataset.c; draw();});
+draw();
+let ch=null, telao=false;
+function st(){ $('st').innerHTML = !ch?'Sem conexão':(telao?'<b>● Telão conectado</b>':'Conectado – telão ainda não abriu'); }
+try{
+  const ably=new Ably.Realtime({key:KEY,clientId:'treino',echoMessages:false});
+  ch=ably.channels.get(CH);
+  ably.connection.on(s=>{ if(s.current!=='connected'){ $('st').textContent='Conexão: '+s.current; } else st(); });
+  const pres=async()=>{ try{ const ms=await ch.presence.get(); telao=ms.some(m=>m.clientId==='player'); }catch(e){} st(); };
+  ch.presence.subscribe(pres); pres();
+  ch.subscribe('recebido',m=>{ const d=m.data||{}; const s=String(d.status||'');
+    $('res').textContent = s.includes('data_tarde') && !s.includes('carta') ? 'A data chegou tarde (o telejornal já apareceu).' : s.includes('carta_tarde') ? 'A carta chegou tarde (já passou da emenda).'
+      : s==='padrao' ? 'A carta não chegou a tempo: entrou a carta padrão.'
+      : 'Telão recebeu: '+(d.data||'')+(d.carta?' · '+nome(d.carta):''); });
+}catch(e){ $('st').textContent='Sem conexão'; }
+$('env').onclick=async()=>{
+  if(!ch){ $('res').textContent='Sem conexão.'; return; }
+  const msg={data:dia+' '+MESES[mes]}; if(carta) msg.carta=carta;
+  $('res').textContent='Enviando…';
+  try{ await ch.publish('previsao',msg); if(!telao) $('res').textContent='Enviado (telão não está aberto).'; }
+  catch(e){ $('res').textContent='Não enviou: '+e.message; }
+};
+}
+</script>
+</body>
+</html>

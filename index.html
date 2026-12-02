@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Previsão</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}
+body.cfg{cursor:default}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;background:#000;overflow:hidden}
+#stage video{position:absolute;left:0;top:0;width:1920px;height:1080px;background:#000}
+#vB{visibility:hidden}
+#bar{position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none;opacity:0}
+#barLayer{position:absolute;left:0;top:0;transform-origin:0 0}
+#badge{position:absolute;pointer-events:none;display:none;align-items:center;justify-content:center;
+  font-family:Anton,Impact,sans-serif;font-size:60px;color:#1b1b24;line-height:1;white-space:nowrap}
+#tap{position:fixed;inset:0;display:none;align-items:center;justify-content:center;color:#888;font:20px system-ui;cursor:pointer}
+#dot{position:fixed;left:10px;top:10px;width:9px;height:9px;border-radius:50%;background:#555;opacity:.75}
+#dot.rec{box-shadow:0 0 0 3px #f90}
+body.playing #dot{display:none}
+#cfgBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,94vw);background:#151515;color:#eee;
+  border:1px solid #333;border-radius:12px;padding:18px;font:15px/1.4 system-ui;display:none;z-index:9}
+#cfgBox h2{margin:0 0 10px;font-size:18px}
+#cfgBox label{display:block;margin:8px 0 2px;color:#aaa;font-size:13px}
+#cfgBox input,#cfgBox select{width:100%;font-size:16px;padding:8px;border-radius:6px;border:1px solid #444;background:#222;color:#fff}
+#cfgBox .row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+#cfgBox button{font-size:16px;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid #555;background:#2a2a2a;color:#fff}
+#cfgBox button.ok{background:#c8202a;border-color:#c8202a}
+#info{font-size:13px;color:#9a9;margin-top:10px;white-space:pre-line}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+  <video id="vA" preload="auto" muted playsinline></video>
+  <video id="vB" preload="auto" muted playsinline></video>
+  <div id="bar"><svg id="barLayer" width="1848" height="1023" viewBox="0 0 1848 1023">
+    <text id="barTxt" x="533.5" y="976" text-anchor="end" font-family="Anton,Impact,sans-serif" font-size="130"
+      fill="#fff" stroke="#5a0000" stroke-width="8" stroke-linejoin="round" paint-order="stroke"></text>
+  </svg></div>
+  <div id="badge"></div>
+</div></div>
+<audio id="au" preload="auto"></audio>
+<div id="dot"></div>
+<div id="tap">Toque para começar</div>
+<div id="cfgBox">
+  <h2>Configurações</h2>
+  <label>Endereço dos vídeos</label><input id="cBase">
+  <label>Chave dos vídeos</label><input id="cVk">
+  <label>Canal (Ably)</label><input id="cCh">
+  <label>Carta padrão (se a carta não chegar)</label><select id="cCard"></select>
+  <label>Data padrão (vazio = data de hoje)</label><input id="cDate" placeholder="ex.: 26 JAN">
+  <div class="row"><button class="ok" id="bSave">Salvar</button><button id="bClose">Fechar</button></div>
+  <div id="info"></div>
+</div>
+<script src="ably.min.js"></script>
+<script>
+{
+// ===== fixed geometry of the video (measured when the videos were made) =====
+const FPS=60, CUT=1920;                       // ending starts at frame 1920 (32,0 s)
+const M2=[[1.031747803420563,-0.00905500449319534,16.9774169921875],[3.846613981150247e-05,1.02465763475086,16.12799072265625],[2.385054644611338e-06,-2.364103631058958e-06,1]];
+const FX=995;                                 // TV turns on (stripes 995-1008, fade 1009-1012)
+const GROW=1482, GROW_N=66, GF=[1081.057861328125,140.64492797851562,1584.6143798828125,449.388916015625];
+const BADGE_ON=1548, BADGE={x:182,y:40,w:220,h:93};
+const MESES=['JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV','DEZ'];
+const NAIPES=['paus','copas','ouros','espadas'], VAL=['A','2','3','4','5','6','7','8','9','10','valete','dama','rei'];
+const CARTAS=[]; for(const n of NAIPES) for(const v of VAL) CARTAS.push(v+'_'+n);
+const NOME=c=>{const [v,n]=c.split('_');return ({A:'Ás',valete:'Valete',dama:'Dama',rei:'Rei'}[v]||v)+' de '+n[0].toUpperCase()+n.slice(1);};
+
+// ===== settings =====
+const Q=new URLSearchParams(location.search), LS='previsao_cfg', PPT=Q.get('ppt')==='1';
+const cfg=Object.assign({base:'videos/',vk:'',ch:'relogio:simpsons',key:'-WkBxA.FUModg:DGe6U1wyeEuOu4_3iuubjnS144Ol3ojOlTb9mmqgmv0',card:'4_copas',date:''},
+  (()=>{try{return JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){return {}}})());
+if(Q.get('base')) cfg.base=Q.get('base'); if(Q.get('k')) cfg.vk=Q.get('k');
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify(cfg))}catch(e){}};
+const url=f=>{let b=cfg.base; if(b && !b.endsWith('/')) b+='/'; return b+f+(cfg.vk?('?k='+encodeURIComponent(cfg.vk)):'');};
+
+const $=id=>document.getElementById(id);
+const A=$('vA'), B=$('vB'), au=$('au'), stage=$('stage'), bar=$('bar'), barTxt=$('barTxt'), badge=$('badge'), dot=$('dot');
+
+// ===== layout: stage 1920x1080 scaled to fit the window =====
+function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform=`translate(${(innerWidth-1920*s)/2}px,${(innerHeight-1080*s)/2}px) scale(${s})`;}
+addEventListener('resize',fit); fit();
+// homography -> CSS matrix3d (layer 1848x1023 onto the TV screen)
+$('barLayer').style.transform=`matrix3d(${M2[0][0]},${M2[1][0]},0,${M2[2][0]},${M2[0][1]},${M2[1][1]},0,${M2[2][1]},0,0,1,0,${M2[0][2]},${M2[1][2]},0,${M2[2][2]})`;
+badge.style.cssText+=`;left:${BADGE.x}px;top:${BADGE.y}px;width:${BADGE.w}px;height:${BADGE.h}px`;
+
+// ===== date =====
+function hoje(){const d=new Date();return d.getDate()+' '+MESES[d.getMonth()];}
+function normData(s){   // "26 JAN", "26/01", "26-1", "26 jan" -> "26 JAN"
+  if(!s) return null; s=String(s).trim().toUpperCase();
+  let m=s.match(/^(\d{1,2})\s*[\/\-. ]\s*(\d{1,2})$/); if(m){const d=+m[1],mo=+m[2]; if(d>=1&&d<=31&&mo>=1&&mo<=12) return d+' '+MESES[mo-1]; return null;}
+  m=s.match(/^(\d{1,2})\s*([A-ZÇ]{3})/); if(m&&MESES.includes(m[2])&&+m[1]>=1&&+m[1]<=31) return (+m[1])+' '+m[2];
+  return null;
+}
+let data=null, carta=null;
+function setData(d){data=d; barTxt.textContent=d; badge.textContent=d;}
+setData(normData(cfg.date)||hoje());
+
+// ===== playback (music is the clock; video follows it) =====
+let running=false, switched=false, loaded=null;
+function loadEnding(c){ if(loaded===c) return; loaded=c; B.src=url('final_'+c+'.mp4'); B.load(); }
+function doSwitch(){
+  if(switched) return; switched=true;
+  if(!carta){ carta=CARTAS.includes(cfg.card)?cfg.card:'4_copas'; loadEnding(carta); ack('padrao'); }
+  const go=()=>{ B.currentTime=Math.max(0,au.currentTime-CUT/FPS);
+    const show=()=>{B.style.visibility='visible';A.style.visibility='hidden';};
+    if(B.requestVideoFrameCallback) B.requestVideoFrameCallback(show); else B.addEventListener('playing',show,{once:true});
+    B.play().catch(()=>{}); };
+  if(B.readyState>=2) go(); else B.addEventListener('loadeddata',go,{once:true});
+}
+// overlays follow the frame on screen
+function overlay(n){   // n = frame of the full 41 s piece
+  let op=0;
+  if(n>=FX+14 && n<BADGE_ON) op = n<FX+16?0.45 : n<FX+18?0.7 : 1;
+  bar.style.opacity=op;
+  if(n>=GROW && n<BADGE_ON){ const k=n-GROW, t=(k+1)/GROW_N, e=t*t*(3-2*t);
+    const xa=GF[0]*(1-e), ya=GF[1]*(1-e), xb=GF[2]+(1920-GF[2])*e, yb=GF[3]+(1080-GF[3])*e;
+    bar.style.clipPath=`path(evenodd,"M0 0H1920V1080H0Z M${xa} ${ya}H${xb}V${yb}H${xa}Z")`;
+  } else bar.style.clipPath='none';
+  badge.style.display = n>=BADGE_ON ? 'flex':'none';
+}
+function tickA(now,meta){ if(!running) return; const n=Math.round(meta.mediaTime*FPS); overlay(n);
+  if(n>=CUT-2){ doSwitch(); return; } A.requestVideoFrameCallback(tickA); }
+setInterval(()=>{   // keep video locked to the music + fallback timing
+  if(!running||au.paused) return;
+  const v=switched?B:A, target=switched?au.currentTime-CUT/FPS:au.currentTime;
+  if(v.readyState>=2 && Math.abs(v.currentTime-target)>0.1) v.currentTime=target;
+  if(!A.requestVideoFrameCallback){ overlay(Math.round(au.currentTime*FPS)); if(!switched && au.currentTime>=CUT/FPS-2/FPS) doSwitch(); }
+},100);
+A.addEventListener('ended',doSwitch);
+au.addEventListener('ended',()=>{ running=false; setTimeout(fim,600); });
+
+function resetPlay(){   // back to the start of the piece (keeps what was received)
+  running=false; switched=false;
+  B.pause(); B.style.visibility='hidden'; A.style.visibility='visible';
+  A.pause(); A.currentTime=0; au.pause(); au.currentTime=0; overlay(0); document.body.classList.remove('playing');
+  if(loaded){ try{ B.currentTime=0; }catch(e){} }
+}
+function clearInputs(){   // after a showing: wait for the next one, clean, with the default date
+  carta=null; loaded=null; B.removeAttribute('src'); B.load();
+  setData(normData(cfg.date)||hoje()); dot.classList.remove('rec'); updInfo();
+}
+async function start(){
+  if(running) return;
+  resetPlay(); $('tap').style.display='none';
+  try{ await document.fonts.load('130px Anton'); }catch(e){}
+  try{ await Promise.all([au.play(),A.play()]); }
+  catch(e){ A.pause(); au.pause(); $('tap').style.display='flex'; return; }
+  running=true; document.body.classList.add('playing');
+  if(A.requestVideoFrameCallback) A.requestVideoFrameCallback(tickA);
+}
+let pptT=0;
+function fim(){ resetPlay(); clearInputs(); if(PPT){ clearTimeout(pptT); document.title='SIMPSONS_PPT_FINALIZADO'; pptT=setTimeout(()=>document.title='Previsão',3000); } }
+$('tap').onclick=start;
+
+// ===== messages from the app (Ably) =====
+let chan=null, ably=null;
+function ack(status){ if(chan) chan.publish('recebido',{status,carta,data,t:Date.now()}).catch(()=>{}); }
+function receive(d){
+  if(!d||typeof d!=='object') return;
+  let st=[];
+  if(d.data){ const nd=normData(d.data); const tarde=running && Math.round(au.currentTime*FPS)>=FX;
+    if(nd && !tarde){ setData(nd); st.push('data'); } else if(nd) st.push('data_tarde'); }
+  if(d.carta){ const c=String(d.carta).toLowerCase().replace('as_','A_').replace(/^a_/,'A_');
+    if(CARTAS.includes(c)){ if(switched){ st.push('carta_tarde'); } else { carta=c; loadEnding(c); st.push('carta'); } } }
+  if(st.some(x=>x==='data'||x==='carta')) dot.classList.add('rec');
+  ack(st.join(',')||'invalido'); updInfo();
+}
+window.__previsao={receive,start,fim};   // used by the training page / tests
+function connect(){
+  try{ if(ably) ably.close(); }catch(e){} ably=chan=null; dot.style.background='#555';
+  if(!cfg.key||!window.Ably) return;
+  try{
+    ably=new Ably.Realtime({key:cfg.key,clientId:'player',echoMessages:false});
+    ably.connection.on(s=>{ dot.style.background=s.current==='connected'?'#3c3':'#c33'; updInfo(); });
+    chan=ably.channels.get(cfg.ch);
+    Promise.resolve(chan.presence.enter({v:1})).catch(()=>{});
+    chan.subscribe('previsao',m=>receive(m.data));
+  }catch(e){ dot.style.background='#c33'; }
+}
+
+// ===== settings screen (key C) =====
+$('cCard').innerHTML=CARTAS.map(c=>`<option value="${c}">${NOME(c)}</option>`).join('');
+function updInfo(){ $('info').textContent=`Conexão: ${ably?ably.connection.state:'desligada'}\nData agora: ${data}\nCarta recebida: ${carta?NOME(carta):'nenhuma'}`; }
+function openCfg(){ $('cBase').value=cfg.base; $('cVk').value=cfg.vk; $('cCh').value=cfg.ch; $('cCard').value=cfg.card; $('cDate').value=cfg.date;
+  $('cfgBox').style.display='block'; document.body.classList.add('cfg'); updInfo(); }
+$('bClose').onclick=()=>{ $('cfgBox').style.display='none'; document.body.classList.remove('cfg'); };
+$('bSave').onclick=()=>{ const chg=$('cCh').value.trim()!==cfg.ch;
+  cfg.base=$('cBase').value.trim()||'videos/'; cfg.vk=$('cVk').value.trim(); cfg.ch=$('cCh').value.trim()||'relogio:simpsons';
+  cfg.card=$('cCard').value; cfg.date=normData($('cDate').value)||''; save(); prep(); if(chg) connect(); $('bClose').onclick(); };
+document.addEventListener('keydown',e=>{
+  if($('cfgBox').style.display==='block'){ if(e.key==='Escape') $('bClose').onclick(); return; }
+  if(e.key==='c'||e.key==='C') openCfg();
+  else if([' ','Enter','PageDown','ArrowRight'].includes(e.key) && !running) start();
+  else if(e.key==='End' || e.key==='Escape') { if(running) fim(); }
+});
+
+function prep(){ A.src=url('abertura.mp4'); au.src=url('trilha.m4a'); A.load(); au.load(); }
+prep(); connect(); overlay(0); updInfo();
+if(PPT){ setTimeout(start,300); }
+}
+</script>
+</body>
+</html>
