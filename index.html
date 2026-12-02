@@ -1,23 +1,23 @@
 <!DOCTYPE html>
-<html lang="pt-BR" style="background:#000">
+<html lang="pt-BR" style="background:#192128">
 <head>
 <meta charset="utf-8">
 <meta name="color-scheme" content="dark">
-<style>html,body{background:#000}</style>
+<style>html,body{background:#192128}</style>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Previsão</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anton&display=block" rel="stylesheet">
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}
+html,body{margin:0;height:100%;background:#192128;overflow:hidden;cursor:none}
 body.cfg{cursor:default}
 #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
-#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;background:#000;overflow:hidden}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;background:#192128;overflow:hidden}
 #stage video{position:absolute;left:0;top:0;width:1920px;height:1080px;background:#000}
 #vA{z-index:2}#vB{z-index:1}
 #bar,#badge{z-index:3}
-#capa{position:absolute;inset:0;background:#000;z-index:5;transition:opacity .3s linear}   /* cortina preta: so sai quando a abertura ja esta andando */
+#capa{position:absolute;inset:0;background:#192128;z-index:5;transition:opacity .3s linear}   /* cortina cinza (mesma cor da janela do Chrome nascendo): so sai quando a abertura ja esta andando */
 #bar{position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none;opacity:0}
 #barLayer{position:absolute;left:0;top:0;transform-origin:0 0}
 #badge{position:absolute;pointer-events:none;display:none;align-items:center;justify-content:center;
@@ -52,7 +52,7 @@ body.playing #dot{display:none}
 <div id="dot"></div>
 <div id="tap">Toque para começar</div>
 <div id="cfgBox">
-  <h2>Configurações <span style="font-weight:400;color:#888;font-size:14px">versão 2.6</span></h2>
+  <h2>Configurações <span style="font-weight:400;color:#888;font-size:14px">versão 2.7</span></h2>
   <label>Endereço dos vídeos</label><input id="cBase">
   <label>Chave dos vídeos</label><input id="cVk">
   <label>Canal (Ably)</label><input id="cCh">
