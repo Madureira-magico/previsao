@@ -48,12 +48,13 @@ body.playing #dot{display:none}
 <div id="dot"></div>
 <div id="tap">Toque para começar</div>
 <div id="cfgBox">
-  <h2>Configurações <span style="font-weight:400;color:#888;font-size:14px">versão 1.6</span></h2>
+  <h2>Configurações <span style="font-weight:400;color:#888;font-size:14px">versão 1.7</span></h2>
   <label>Endereço dos vídeos</label><input id="cBase">
   <label>Chave dos vídeos</label><input id="cVk">
   <label>Canal (Ably)</label><input id="cCh">
   <label>Carta padrão (se a carta não chegar)</label><select id="cCard"></select>
   <label>Data padrão (vazio = data de hoje)</label><input id="cDate" placeholder="ex.: 26 JAN">
+  <label>Voltar sozinho depois do fim</label><select id="cAuto"><option value="0">Desligado (só pelo avançar)</option><option value="30">30 segundos</option><option value="60">60 segundos</option><option value="120">2 minutos</option></select>
   <div class="row"><button class="ok" id="bSave">Salvar</button><button id="bClose">Fechar</button></div>
   <div id="info"></div>
 </div>
@@ -74,7 +75,7 @@ const NOME=c=>{const [v,n]=c.split('_');return ({A:'Ás',valete:'Valete',dama:'D
 
 // ===== settings =====
 const Q=new URLSearchParams(location.search), LS='previsao_cfg', PPT=Q.get('ppt')==='1';
-const cfg=Object.assign({base:'videos/',vk:'',ch:'relogio:simpsons',key:'-WkBxA.FUModg:DGe6U1wyeEuOu4_3iuubjnS144Ol3ojOlTb9mmqgmv0',card:'4_copas',date:''},
+const cfg=Object.assign({base:'videos/',vk:'',ch:'relogio:simpsons',key:'-WkBxA.FUModg:DGe6U1wyeEuOu4_3iuubjnS144Ol3ojOlTb9mmqgmv0',card:'4_copas',date:'',auto:0},
   (()=>{try{return JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){return {}}})());
 if(!cfg.base||cfg.base==='videos/') cfg.base='https://previsao-porteiro.comercial-ddd.workers.dev/';
 if(Q.get('base')) cfg.base=Q.get('base'); if(Q.get('k')){ cfg.vk=Q.get('k'); try{localStorage.setItem(LS,JSON.stringify(cfg))}catch(e){} }
@@ -154,7 +155,7 @@ requestAnimationFrame(clock);
 A.addEventListener('ended',doSwitch);
 let hold=false, pend=null;
 let holdT=0;
-au.addEventListener('ended',()=>{ running=false; hold=true; try{B.pause();}catch(e){} clearTimeout(holdT); if(PPT) holdT=setTimeout(()=>{ if(hold) fim(); }, 60000); });   // stays on the last frame until End/Esc
+au.addEventListener('ended',()=>{ running=false; hold=true; try{B.pause();}catch(e){} clearTimeout(holdT); if(+cfg.auto>0) holdT=setTimeout(()=>{ if(hold) fim(); }, +cfg.auto*1000); });   // stays on the last frame until End/Esc
 
 function resetPlay(){   // back to the start of the piece (keeps what was received)
   running=false; switched=false; paused=false; warmed=false;
@@ -219,12 +220,12 @@ function connect(){
 // ===== settings screen (key C) =====
 $('cCard').innerHTML=CARTAS.map(c=>`<option value="${c}">${NOME(c)}</option>`).join('');
 function updInfo(){ $('info').textContent=`Vídeo: ${A.readyState}${A.error?' erro '+A.error.code:''} · Música: ${au.readyState}${au.error?' erro '+au.error.code:''}\nConexão: ${ably?ably.connection.state:'desligada'}\nData agora: ${data}\nCarta recebida: ${carta?NOME(carta):'nenhuma'}`; }
-function openCfg(){ $('cBase').value=cfg.base; $('cVk').value=cfg.vk; $('cCh').value=cfg.ch; $('cCard').value=cfg.card; $('cDate').value=cfg.date;
+function openCfg(){ $('cBase').value=cfg.base; $('cVk').value=cfg.vk; $('cCh').value=cfg.ch; $('cCard').value=cfg.card; $('cDate').value=cfg.date; $('cAuto').value=String(cfg.auto||0);
   $('cfgBox').style.display='block'; document.body.classList.add('cfg'); updInfo(); }
 $('bClose').onclick=()=>{ $('cfgBox').style.display='none'; document.body.classList.remove('cfg'); };
 $('bSave').onclick=()=>{ const chg=$('cCh').value.trim()!==cfg.ch;
   cfg.base=$('cBase').value.trim()||'videos/'; cfg.vk=$('cVk').value.trim(); cfg.ch=$('cCh').value.trim()||'relogio:simpsons';
-  cfg.card=$('cCard').value; cfg.date=normData($('cDate').value)||''; save(); prep(); if(chg) connect(); $('bClose').onclick(); };
+  cfg.card=$('cCard').value; cfg.auto=+$('cAuto').value; cfg.date=normData($('cDate').value)||''; save(); prep(); if(chg) connect(); $('bClose').onclick(); };
 document.addEventListener('keydown',e=>{
   if($('cfgBox').style.display==='block'){ if(e.key==='Escape') $('bClose').onclick(); return; }
   if(e.key==='c'||e.key==='C') openCfg();
