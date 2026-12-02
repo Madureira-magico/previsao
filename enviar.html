@@ -48,8 +48,11 @@ const now=new Date(); let dia=now.getDate(), mes=now.getMonth(), carta=null;
 $('dias').innerHTML=Array.from({length:31},(_,i)=>`<button data-d="${i+1}">${i+1}</button>`).join('');
 $('meses').innerHTML=MESES.map((m,i)=>`<button data-m="${i}">${m}</button>`).join('');
 $('cartas').innerHTML=NAIPES.map(([n,s,c])=>VAL.map(([v,l])=>`<button data-c="${v}_${n}" class="${c?'':''}"><span class="${c}">${l}${s}</span></button>`).join('')).join('');
+const MAXD=[31,29,31,30,31,30,31,31,30,31,30,31];   // 29 FEV allowed (no year on screen)
 const nome=c=>{const [v,n]=c.split('_');return ({A:'Ás',valete:'Valete',dama:'Dama',rei:'Rei'}[v]||v)+' de '+n;};
 function draw(){
+  if(dia>MAXD[mes]) dia=MAXD[mes];
+  document.querySelectorAll('#dias button').forEach(b=>{ const off=+b.dataset.d>MAXD[mes]; b.disabled=off; b.style.opacity=off?.2:1; });
   document.querySelectorAll('#dias button').forEach(b=>b.classList.toggle('on',+b.dataset.d===dia));
   document.querySelectorAll('#meses button').forEach(b=>b.classList.toggle('on',+b.dataset.m===mes));
   document.querySelectorAll('#cartas button').forEach(b=>b.classList.toggle('on',b.dataset.c===carta));

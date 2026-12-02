@@ -48,7 +48,7 @@ body.playing #dot{display:none}
 <div id="dot"></div>
 <div id="tap">Toque para começar</div>
 <div id="cfgBox">
-  <h2>Configurações <span style="font-weight:400;color:#888;font-size:14px">versão 1.4</span></h2>
+  <h2>Configurações <span style="font-weight:400;color:#888;font-size:14px">versão 1.5</span></h2>
   <label>Endereço dos vídeos</label><input id="cBase">
   <label>Chave dos vídeos</label><input id="cVk">
   <label>Canal (Ably)</label><input id="cCh">
@@ -66,6 +66,7 @@ const M2=[[1.031747803420563,-0.00905500449319534,16.9774169921875],[3.846613981
 const FX=995;                                 // TV turns on (stripes 995-1008, fade 1009-1012)
 const GROW=1482, GROW_N=66, GF=[1081.057861328125,140.64492797851562,1584.6143798828125,449.388916015625];
 const BADGE_ON=1548, BADGE={x:182,y:40,w:220,h:93};
+const MAXD=[31,29,31,30,31,30,31,31,30,31,30,31];
 const MESES=['JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV','DEZ'];
 const NAIPES=['paus','copas','ouros','espadas'], VAL=['A','2','3','4','5','6','7','8','9','10','valete','dama','rei'];
 const CARTAS=[]; for(const n of NAIPES) for(const v of VAL) CARTAS.push(v+'_'+n);
@@ -94,8 +95,8 @@ badge.style.cssText+=`;left:${BADGE.x}px;top:${BADGE.y}px;width:${BADGE.w}px;hei
 function hoje(){const d=new Date();return d.getDate()+' '+MESES[d.getMonth()];}
 function normData(s){   // "26 JAN", "26/01", "26-1", "26 jan" -> "26 JAN"
   if(!s) return null; s=String(s).trim().toUpperCase();
-  let m=s.match(/^(\d{1,2})\s*[\/\-. ]\s*(\d{1,2})$/); if(m){const d=+m[1],mo=+m[2]; if(d>=1&&d<=31&&mo>=1&&mo<=12) return d+' '+MESES[mo-1]; return null;}
-  m=s.match(/^(\d{1,2})\s*([A-ZÇ]{3})/); if(m&&MESES.includes(m[2])&&+m[1]>=1&&+m[1]<=31) return (+m[1])+' '+m[2];
+  let m=s.match(/^(\d{1,2})\s*[\/\-. ]\s*(\d{1,2})$/); if(m){const d=+m[1],mo=+m[2]; if(mo>=1&&mo<=12&&d>=1&&d<=MAXD[mo-1]) return d+' '+MESES[mo-1]; return null;}
+  m=s.match(/^(\d{1,2})\s*([A-ZÇ]{3})/); if(m&&MESES.includes(m[2])&&+m[1]>=1&&+m[1]<=MAXD[MESES.indexOf(m[2])]) return (+m[1])+' '+m[2];
   return null;
 }
 let data=null, carta=null;
