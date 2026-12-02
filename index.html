@@ -150,13 +150,14 @@ async function start(){
   resetPlay(); $('tap').style.display='none';
   try{ await document.fonts.load('130px Anton'); }catch(e){}
   try{ await Promise.all([au.play(),A.play()]); }
-  catch(e){ A.pause(); au.pause(); $('tap').style.display='flex'; return; }
+  catch(e){ A.pause(); au.pause(); $('tap').textContent='Toque para começar  ['+(e.name||'')+': '+(e.message||'').slice(0,120)+' | v:'+A.readyState+'/'+(A.error?A.error.code:'-')+' a:'+au.readyState+'/'+(au.error?au.error.code:'-')+']'; $('tap').style.display='flex'; return; }
   running=true; document.body.classList.add('playing');
   if(A.requestVideoFrameCallback) A.requestVideoFrameCallback(tickA);
 }
 let pptT=0;
 function fim(){ resetPlay(); clearInputs(); if(PPT){ clearTimeout(pptT); document.title='SIMPSONS_PPT_FINALIZADO'; pptT=setTimeout(()=>document.title='Previsão',3000); } }
 $('tap').onclick=start;
+['error','canplay','loadeddata'].forEach(ev=>{A.addEventListener(ev,updInfo);au.addEventListener(ev,updInfo);});
 
 // ===== messages from the app (Ably) =====
 let chan=null, ably=null;
@@ -186,7 +187,7 @@ function connect(){
 
 // ===== settings screen (key C) =====
 $('cCard').innerHTML=CARTAS.map(c=>`<option value="${c}">${NOME(c)}</option>`).join('');
-function updInfo(){ $('info').textContent=`Conexão: ${ably?ably.connection.state:'desligada'}\nData agora: ${data}\nCarta recebida: ${carta?NOME(carta):'nenhuma'}`; }
+function updInfo(){ $('info').textContent=`Vídeo: ${A.readyState}${A.error?' erro '+A.error.code:''} · Música: ${au.readyState}${au.error?' erro '+au.error.code:''}\nConexão: ${ably?ably.connection.state:'desligada'}\nData agora: ${data}\nCarta recebida: ${carta?NOME(carta):'nenhuma'}`; }
 function openCfg(){ $('cBase').value=cfg.base; $('cVk').value=cfg.vk; $('cCh').value=cfg.ch; $('cCard').value=cfg.card; $('cDate').value=cfg.date;
   $('cfgBox').style.display='block'; document.body.classList.add('cfg'); updInfo(); }
 $('bClose').onclick=()=>{ $('cfgBox').style.display='none'; document.body.classList.remove('cfg'); };
