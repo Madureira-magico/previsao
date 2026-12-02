@@ -61,7 +61,7 @@ draw();
 let ch=null, telao=false;
 function st(){ $('st').innerHTML = !ch?'Sem conexão':(telao?'<b>● Telão conectado</b>':'Conectado – telão ainda não abriu'); }
 try{
-  const ably=new Ably.Realtime({key:KEY,clientId:'treino',echoMessages:false});
+  const ably=window.AblyPubSub?AblyPubSub.createClient({key:KEY,clientId:'treino',echoMessages:false}):new Ably.Realtime({key:KEY,clientId:'treino',echoMessages:false});
   ch=ably.channels.get(CH);
   ably.connection.on(s=>{ if(s.current!=='connected'){ $('st').textContent='Conexão: '+s.current; } else st(); });
   const pres=async()=>{ try{ const ms=await ch.presence.get(); telao=ms.some(m=>m.clientId==='player'); }catch(e){} st(); };
