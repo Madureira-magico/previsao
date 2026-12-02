@@ -48,7 +48,7 @@ body.playing #dot{display:none}
 <div id="dot"></div>
 <div id="tap">Toque para começar</div>
 <div id="cfgBox">
-  <h2>Configurações <span style="font-weight:400;color:#888;font-size:14px">versão 1.9</span></h2>
+  <h2>Configurações <span style="font-weight:400;color:#888;font-size:14px">versão 2.0</span></h2>
   <label>Endereço dos vídeos</label><input id="cBase">
   <label>Chave dos vídeos</label><input id="cVk">
   <label>Canal (Ably)</label><input id="cCh">
@@ -155,7 +155,7 @@ requestAnimationFrame(clock);
 A.addEventListener('ended',doSwitch);
 let hold=false, pend=null;
 let holdT=0;
-au.addEventListener('ended',()=>{ running=false; hold=true; try{B.pause();}catch(e){} clearTimeout(holdT); if(+cfg.auto>0) holdT=setTimeout(()=>{ if(hold) fim(); }, +cfg.auto*1000); });   // stays on the last frame until End/Esc
+au.addEventListener('ended',()=>{ running=false; hold=true; try{B.pause();}catch(e){} if(PPT) document.title='SIMPSONS_PPT_PARADO'; clearTimeout(holdT); if(+cfg.auto>0) holdT=setTimeout(()=>{ if(hold) fim(); }, +cfg.auto*1000); });   // stays on the last frame until End/Esc
 
 function resetPlay(){   // back to the start of the piece (keeps what was received)
   running=false; switched=false; paused=false; warmed=false;
@@ -185,7 +185,7 @@ function togglePause(){
   else { paused=false; v.currentTime=switched?au.currentTime-CUT/FPS:au.currentTime; Promise.all([au.play(),v.play()]).catch(()=>{}); }
 }
 let pptT=0;
-function fim(){ try{ localStorage.setItem(LSC,String(Date.now())); }catch(e){} clearTimeout(holdT); hold=false; resetPlay(); clearInputs(); if(pend){ const p=pend; pend=null; receive(p); } if(PPT){ clearTimeout(pptT); document.title='SIMPSONS_PPT_FINALIZADO'; pptT=setTimeout(()=>document.title='Previsão',3000); } }
+function fim(){ try{ localStorage.setItem(LSC,String(Date.now())); }catch(e){} clearTimeout(holdT); if(PPT){ stage.style.opacity=0; setTimeout(()=>{ stage.style.opacity=1; },1500); } hold=false; resetPlay(); clearInputs(); if(pend){ const p=pend; pend=null; receive(p); } if(PPT){ clearTimeout(pptT); document.title='SIMPSONS_PPT_FINALIZADO'; pptT=setTimeout(()=>document.title='Previsão',3000); } }
 $('tap').onclick=start;
 $('wrap').addEventListener('click',()=>{ if(!running && !hold && $('cfgBox').style.display!=='block') start(); });
 ['error','canplay','loadeddata'].forEach(ev=>{A.addEventListener(ev,updInfo);au.addEventListener(ev,updInfo);});
