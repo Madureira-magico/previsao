@@ -50,7 +50,7 @@ body.playing #dot{display:none}
 <div id="dot"></div>
 <div id="tap">Toque para começar</div>
 <div id="cfgBox">
-  <h2>Configurações <span style="font-weight:400;color:#888;font-size:14px">versão 2.1</span></h2>
+  <h2>Configurações <span style="font-weight:400;color:#888;font-size:14px">versão 2.2</span></h2>
   <label>Endereço dos vídeos</label><input id="cBase">
   <label>Chave dos vídeos</label><input id="cVk">
   <label>Canal (Ably)</label><input id="cCh">
@@ -77,6 +77,7 @@ const NOME=c=>{const [v,n]=c.split('_');return ({A:'Ás',valete:'Valete',dama:'D
 
 // ===== settings =====
 const Q=new URLSearchParams(location.search), LS='previsao_cfg', PPT=Q.get('ppt')==='1';
+if(PPT) document.title='SIMPSONS_PPT_CARREGANDO';
 const cfg=Object.assign({base:'videos/',vk:'',ch:'relogio:simpsons',key:'-WkBxA.FUModg:DGe6U1wyeEuOu4_3iuubjnS144Ol3ojOlTb9mmqgmv0',card:'4_copas',date:'',auto:0},
   (()=>{try{return JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){return {}}})());
 if(!cfg.base||cfg.base==='videos/') cfg.base='https://previsao-porteiro.comercial-ddd.workers.dev/';
@@ -187,7 +188,12 @@ function togglePause(){
   else { paused=false; v.currentTime=switched?au.currentTime-CUT/FPS:au.currentTime; Promise.all([au.play(),v.play()]).catch(()=>{}); }
 }
 let pptT=0;
-function fim(){ try{ localStorage.setItem(LSC,String(Date.now())); }catch(e){} clearTimeout(holdT); if(PPT){ stage.style.opacity=0; setTimeout(()=>{ stage.style.opacity=1; },1500); } hold=false; resetPlay(); clearInputs(); if(pend){ const p=pend; pend=null; receive(p); } if(PPT){ clearTimeout(pptT); document.title='SIMPSONS_PPT_FINALIZADO'; pptT=setTimeout(()=>document.title='Previsão',3000); } }
+function fim(){ try{ localStorage.setItem(LSC,String(Date.now())); }catch(e){} clearTimeout(holdT);
+  if(PPT && !fim.depois){   // PowerPoint: avisa primeiro e continua congelado no ultimo quadro; o PowerPoint troca o slide por tras e fecha o Chrome
+    clearTimeout(pptT); document.title='SIMPSONS_PPT_FINALIZADO';
+    pptT=setTimeout(()=>{ fim.depois=true; stage.style.opacity=0; setTimeout(()=>{ stage.style.opacity=1; },1500); fim(); fim.depois=false; document.title='Previsão'; },3000);
+    return; }
+  hold=false; resetPlay(); clearInputs(); if(pend){ const p=pend; pend=null; receive(p); } }
 $('tap').onclick=start;
 $('wrap').addEventListener('click',()=>{ if(!running && !hold && $('cfgBox').style.display!=='block') start(); });
 ['error','canplay','loadeddata'].forEach(ev=>{A.addEventListener(ev,updInfo);au.addEventListener(ev,updInfo);});
@@ -255,7 +261,11 @@ document.addEventListener('keydown',e=>{
 
 function prep(){ A.src=url('abertura.mp4'); au.src=url('trilha.m4a'); A.load(); au.load(); loaded=null; loadEnding(carta||padrao()); }
 prep(); connect(); overlay(0); updInfo();
-buscarPendente().finally(()=>{ if(PPT) setTimeout(start,100); });
+buscarPendente().finally(()=>{ if(!PPT) return;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{ document.title='SIMPSONS_PPT_PRONTO';   // pagina ja pintada de preto: o PowerPoint pode mostrar o Chrome
+    const go=()=>setTimeout(start,250);
+    if(document.visibilityState==='visible') go(); else document.addEventListener('visibilitychange',function v(){ if(document.visibilityState==='visible'){ document.removeEventListener('visibilitychange',v); go(); } }); }));
+});
 }
 </script>
 </body>
