@@ -157,6 +157,7 @@ async function start(){
 let pptT=0;
 function fim(){ resetPlay(); clearInputs(); if(PPT){ clearTimeout(pptT); document.title='SIMPSONS_PPT_FINALIZADO'; pptT=setTimeout(()=>document.title='Previsão',3000); } }
 $('tap').onclick=start;
+$('wrap').addEventListener('click',()=>{ if(!running && $('cfgBox').style.display!=='block') start(); });
 ['error','canplay','loadeddata'].forEach(ev=>{A.addEventListener(ev,updInfo);au.addEventListener(ev,updInfo);});
 
 // ===== messages from the app (Ably) =====
