@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-br" style="background:#000">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Vídeo</title>
+
+<!-- prévia (aparece no WhatsApp como se fosse um vídeo) -->
+<meta property="og:type" content="video.other">
+<meta property="og:site_name" content="Vídeo">
+<meta property="og:title" content="Previsão">
+<meta property="og:description" content="Toque para assistir ao vídeo">
+<meta property="og:image" content="https://madureira-magico.github.io/previsao/video/capa.jpg">
+<meta property="og:image:secure_url" content="https://madureira-magico.github.io/previsao/video/capa.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Previsão">
+<meta name="twitter:description" content="Toque para assistir ao vídeo">
+<meta name="twitter:image" content="https://madureira-magico.github.io/previsao/video/capa.jpg">
+
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden}
+  #capa{position:fixed;inset:0;background:#000 center/cover no-repeat;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  #play{width:120px;height:120px;border-radius:50%;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center}
+  #play::after{content:"";margin-left:8px;border-style:solid;border-width:28px 0 28px 46px;border-color:transparent transparent transparent #fff}
+</style>
+</head>
+<body>
+  <div id="capa" style="background-image:url('capa.jpg')">
+    <div id="play"></div>
+  </div>
+<script>
+  // ao tocar, abre o filme (mesma pagina do telao); a chave fica montada aqui
+  var ch = ['o84bAyPF','1VjFxVMP','r6OZamBF'].join('');
+  document.getElementById('capa').addEventListener('click',function(){
+    location.href = '../index.html?k=' + ch;
+  });
+</script>
+</body>
+</html>
