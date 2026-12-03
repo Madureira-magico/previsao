@@ -33,10 +33,9 @@
     <div id="play"></div>
   </div>
 <script>
-  // ao tocar, abre o filme (mesma pagina do telao); a chave fica montada aqui
-  var ch = ['o84bAyPF','1VjFxVMP','r6OZamBF'].join('');
+  // ao tocar, abre o filme (a propria pagina do filme usa a chave que ja esta guardada no aparelho)
   document.getElementById('capa').addEventListener('click',function(){
-    location.href = '../index.html?k=' + ch;
+    location.href = '../index.html';
   });
 </script>
 </body>
