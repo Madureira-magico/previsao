@@ -48,7 +48,7 @@ body.playing #dot{display:none}
 <div id="dot"></div>
 <div id="tap">Toque para começar</div>
 <div id="cfgBox">
-  <h2>Configurações <span style="font-weight:400;color:#888;font-size:14px">simpsons2 v1.3</span></h2>
+  <h2>Configurações <span style="font-weight:400;color:#888;font-size:14px">simpsons2 v1.4</span></h2>
   <label>Endereço das cartas (Cloudflare)</label><input id="cBase" placeholder="ex.: https://...workers.dev/">
   <label>Chave das cartas</label><input id="cVk">
   <label>Canal (Ably)</label><input id="cCh">
@@ -64,7 +64,7 @@ body.playing #dot{display:none}
 {
 // ===== geometria/tempos do filme novo =====
 const FPS=30, CUT_S=39.6;            // parte comum dura 39,6s; depois entra a carta
-const LOC_IN=17.1, LOC_OUT=24.9;     // janela em que o locutor (faixa vermelha) esta na tela
+const LOC_IN=17.03, LOC_OUT=24.9;     // janela em que o locutor (faixa vermelha) esta na tela; 17,03s = quadro em que a faixa fica 100% vermelha (data entra junto)
 // tarja na tela (medido): FreeSans 116, linha de base 1012, barra fina e mais alta que as letras
 const BL=1012, BARW=11, CAPH=85, GAP=40, BARTOP=20, BARBOT=14;
 const MAXD=[31,29,31,30,31,30,31,31,30,31,30,31];
