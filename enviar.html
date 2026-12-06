@@ -33,10 +33,9 @@ svg{display:block}
 
 /* ===== tela de inicio (home falsa) ===== */
 #inicio{background:#000;overflow:hidden}
+/* palco = area do print do iPhone (1184x2576) COBRINDO a tela toda; dimensoes no JS (ajustarInicio) */
+#palco{position:absolute;overflow:hidden}
 #iniFundo{position:absolute;inset:0;background:#000 url('ini/papel.jpg') center/cover no-repeat}
-/* palco com a proporcao do iPhone (1184x2576), cobrindo a tela toda -> proporcional e sem distorcer */
-#palco{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:100vw;height:calc(100vw * 2576 / 1184)}
-@media (max-aspect-ratio: 1184 / 2576){#palco{height:100dvh;height:100vh;width:calc(100vh * 1184 / 2576)}}
 #pags{position:absolute;inset:0;display:flex;will-change:transform;transition:transform .32s cubic-bezier(.22,.9,.3,1)}
 #pags.drag{transition:none}
 .pg{position:relative;min-width:100%;height:100%}
@@ -114,8 +113,8 @@ svg{display:block}
 
 <!-- ===== HOME FALSA ===== -->
 <div class="tela on" id="inicio">
-  <div id="iniFundo"></div>
   <div id="palco">
+    <div id="iniFundo"></div>
     <div id="pags">
       <div class="pg"><img src="ini/pag1.webp" alt=""></div>
       <div class="pg"><img src="ini/pag2.webp" alt=""></div>
@@ -260,6 +259,7 @@ function parseCarta(s){
 const TELAS=['inicio','menu','notas','trad'];
 let atual='inicio';
 function show(t){ TELAS.forEach(x=>$(x).classList.toggle('on', x===t)); if(t!=='menu') atual=t;
+  if(t==='inicio') ajustarInicio();
   if(t==='notas') setTimeout(()=>$('ntexto').focus(),120);
   if(t==='trad') tdraw();
 }
@@ -269,6 +269,18 @@ $('menu').addEventListener('click',e=>{ const b=e.target.closest('[data-abrir]')
 $('tSet').onclick=abrirMenu;
 $('tNot').onclick=()=>show('notas');
 $('nVolta').onclick=()=>show('inicio');
+
+/* ---------- home ocupa a tela inteira do iPhone (cobrir, proporcional) ---------- */
+const PALCO=1184/2576;
+function ajustarInicio(){
+  const vw=innerWidth, vh=innerHeight;
+  let w=vw, h=vw/PALCO; if(h<vh){ h=vh; w=vh*PALCO; }
+  const p=$('palco'); p.style.left=((vw-w)/2)+'px'; p.style.top=((vh-h)/2)+'px'; p.style.width=w+'px'; p.style.height=h+'px';
+}
+addEventListener('resize',ajustarInicio);
+addEventListener('orientationchange',()=>setTimeout(ajustarInicio,120));
+if(window.visualViewport) visualViewport.addEventListener('resize',ajustarInicio);
+ajustarInicio();
 
 /* ---------- home: paginas + volta sozinha ---------- */
 (function(){
