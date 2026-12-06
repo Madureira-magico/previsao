@@ -21,10 +21,12 @@
   --linha:rgba(255,255,255,.12);--cel:#1c1c1e;--cel2:#2c2c2e;--grupo:#000;--papel:#1a1a1a;
 }}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);
-  font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
+html,body{margin:0;overflow:hidden;background:var(--bg);color:var(--fg);
+  font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%;overscroll-behavior:none}
+html{height:100%;background:#000}
+body{position:relative;height:var(--appH,100%)}
 svg{display:block}
-.tela{position:fixed;inset:0;display:none}
+.tela{position:fixed;top:0;left:0;width:100%;height:var(--appH,100%);display:none}
 .tela.on{display:block}
 .vid{background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);
   border:.5px solid rgba(255,255,255,.14);box-shadow:0 2px 14px rgba(0,0,0,.22)}
@@ -34,7 +36,7 @@ svg{display:block}
 /* ===== tela de inicio (home falsa) ===== */
 #inicio{background:#000;overflow:hidden}
 /* palco = area do print do iPhone (1184x2576) COBRINDO a tela toda; dimensoes no JS (ajustarInicio) */
-#palco{position:absolute;overflow:hidden}
+#palco{position:absolute;inset:0;overflow:hidden}
 #iniFundo{position:absolute;inset:0;background:#000 url('ini/papel.jpg') center/cover no-repeat}
 #pags{position:absolute;inset:0;display:flex;will-change:transform;transition:transform .32s cubic-bezier(.22,.9,.3,1)}
 #pags.drag{transition:none}
@@ -270,16 +272,18 @@ $('tSet').onclick=abrirMenu;
 $('tNot').onclick=()=>show('notas');
 $('nVolta').onclick=()=>show('inicio');
 
-/* ---------- home ocupa a tela inteira do iPhone (cobrir, proporcional) ---------- */
-const PALCO=1184/2576;
+/* ---------- altura real da tela do iPhone (mesma tecnica da calculadora/Naipes) ---------- */
+const isStandalone=navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+if(isStandalone) document.documentElement.classList.add('sa');
 function ajustarInicio(){
-  const vw=innerWidth, vh=innerHeight;
-  let w=vw, h=vw/PALCO; if(h<vh){ h=vh; w=vh*PALCO; }
-  const p=$('palco'); p.style.left=((vw-w)/2)+'px'; p.style.top=((vh-h)/2)+'px'; p.style.width=w+'px'; p.style.height=h+'px';
+  const portrait=innerHeight>=innerWidth; let h=innerHeight;
+  if(isStandalone && portrait) h=Math.max(innerHeight, screen.height);   // no iPhone standalone o innerHeight vem menor -> usa a tela toda
+  document.documentElement.style.setProperty('--appH', h+'px');
+  if(window.scrollX||window.scrollY) window.scrollTo(0,0);
 }
-addEventListener('resize',ajustarInicio);
-addEventListener('orientationchange',()=>setTimeout(ajustarInicio,120));
-if(window.visualViewport) visualViewport.addEventListener('resize',ajustarInicio);
+['resize','orientationchange','pageshow','focus'].forEach(ev=>addEventListener(ev,()=>{ ajustarInicio(); setTimeout(ajustarInicio,300); }));
+if(window.visualViewport){ visualViewport.addEventListener('resize',ajustarInicio); visualViewport.addEventListener('scroll',()=>window.scrollTo(0,0)); }
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ ajustarInicio(); setTimeout(ajustarInicio,300); } });
 ajustarInicio();
 
 /* ---------- home: paginas + volta sozinha ---------- */
