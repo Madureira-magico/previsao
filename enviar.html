@@ -36,7 +36,8 @@ svg{display:block}
 /* ===== tela de inicio (home falsa) ===== */
 #inicio{background:#000;overflow:hidden}
 /* palco = area do print do iPhone (1184x2576) COBRINDO a tela toda; dimensoes no JS (ajustarInicio) */
-#palco{position:absolute;inset:0;overflow:hidden}
+#palco{position:absolute;inset:0;overflow:hidden;will-change:transform,filter,opacity}
+#notas,#trad{will-change:transform,opacity}
 #iniFundo{position:absolute;inset:0;background:#000 url('ini/papel.jpg') center/cover no-repeat}
 #pags{position:absolute;inset:0;display:flex;will-change:transform;transition:transform .32s cubic-bezier(.22,.9,.3,1)}
 #pags.drag{transition:none}
@@ -265,33 +266,46 @@ function show(t){ TELAS.forEach(x=>$(x).classList.toggle('on', x===t)); if(t!=='
 }
 function abrirMenu(){ $('menu').classList.add('on'); }
 
-/* ---------- abrir/fechar app crescendo do icone (igual iPhone/mosaico) ---------- */
+/* ---------- abrir/fechar app crescendo do icone (imita o iPhone/mosaico) ---------- */
 let origemApp='38% 14%', telaApp=null;
+const EASE='cubic-bezier(.32,.72,0,1)';   // curva de abertura do iOS
+function limparNotas(){ try{ $('ntexto').innerText=''; }catch(_){ } ultimoCombo=null; pontos(0); }
 function abrirApp(tela, origem){
   origemApp=origem||'50% 42%'; telaApp=tela;
-  const el=$(tela);
-  el.style.transformOrigin=origemApp;
-  el.style.transition='none'; el.style.transform='scale(.12)'; el.style.opacity='.3';
-  show(tela);
-  if(tela==='notas') $('ntexto').focus();   // foco no mesmo toque -> o teclado sobe junto (igual Notas)
+  const el=$(tela), pal=$('palco');
+  if(tela==='notas') limparNotas();           // abre zerado
+  if(tela==='trad') tdraw();
+  $('menu').classList.remove('on');
+  $('inicio').classList.add('on'); atual=tela; // home fica atras pra dar o zoom/desfoque
+  pal.style.transition='none'; pal.style.transformOrigin=origem||'50% 42%'; pal.style.transform='none'; pal.style.opacity='1'; pal.style.filter='none';
+  el.style.transformOrigin=origem||'50% 42%';
+  el.style.transition='none'; el.style.transform='scale(.12)'; el.style.opacity='0';
+  el.classList.add('on');
+  if(tela==='notas') $('ntexto').focus();      // foco no mesmo toque -> teclado sobe junto
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    el.style.transition='transform .34s cubic-bezier(.2,.9,.25,1), opacity .2s'; el.style.transform='none'; el.style.opacity='1';
+    el.style.transition='transform .42s '+EASE+', opacity .26s'; el.style.transform='none'; el.style.opacity='1';
+    pal.style.transition='transform .42s '+EASE+', opacity .32s, filter .42s'; pal.style.transform='scale(1.35)'; pal.style.opacity='0'; pal.style.filter='blur(4px)';
   }));
-  setTimeout(()=>{ el.style.transition=''; el.style.transform=''; el.style.opacity=''; },430);
+  setTimeout(()=>{ $('inicio').classList.remove('on');
+    el.style.transition=''; el.style.transform=''; el.style.opacity='';
+    pal.style.transition=''; pal.style.transform=''; pal.style.opacity=''; pal.style.filter=''; },470);
 }
 function fecharApp(){
   const tela=telaApp||atual;
   if(tela!=='notas' && tela!=='trad'){ show('inicio'); return; }
-  const el=$(tela);
+  const el=$(tela), pal=$('palco');
   if(tela==='notas') $('ntexto').blur();
-  $('inicio').classList.add('on');                     // home reaparece atras
-  const pal=$('palco');                                // ...com os icones dando aquele assentamento
-  pal.style.transition='none'; pal.style.transformOrigin='50% 42%'; pal.style.transform='scale(1.12)';
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{ pal.style.transition='transform .42s cubic-bezier(.2,.8,.3,1)'; pal.style.transform='scale(1)'; }));
+  $('inicio').classList.add('on'); atual='inicio';
+  pal.style.transition='none'; pal.style.transformOrigin=origemApp; pal.style.transform='scale(1.25)'; pal.style.opacity='0'; pal.style.filter='blur(4px)';
   el.style.transformOrigin=origemApp;
-  el.style.transition='transform .3s cubic-bezier(.3,.6,.3,1), opacity .25s'; el.style.transform='scale(.12)'; el.style.opacity='0';
-  setTimeout(()=>{ el.classList.remove('on'); el.style.transition=''; el.style.transform=''; el.style.opacity='';
-    pal.style.transition=''; pal.style.transform=''; atual='inicio'; ajustarInicio(); },320);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    pal.style.transition='transform .44s '+EASE+', opacity .32s, filter .42s'; pal.style.transform='none'; pal.style.opacity='1'; pal.style.filter='none';
+    el.style.transition='transform .34s cubic-bezier(.4,0,.7,1), opacity .3s'; el.style.transform='scale(.12)'; el.style.opacity='0';
+  }));
+  setTimeout(()=>{ el.classList.remove('on');
+    el.style.transition=''; el.style.transform=''; el.style.opacity='';
+    pal.style.transition=''; pal.style.transform=''; pal.style.opacity=''; pal.style.filter='';
+    ajustarInicio(); if(tela==='notas') limparNotas(); },460);   // volta zerado
   telaApp=null;
 }
 $('menu').addEventListener('click',e=>{ const b=e.target.closest('[data-abrir]'); if(b){ $('menu').classList.remove('on'); const t=b.dataset.abrir; abrirApp(t, t==='notas'?'38% 14%':'50% 42%'); return; }
