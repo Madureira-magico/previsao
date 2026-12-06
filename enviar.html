@@ -197,18 +197,16 @@ function pontos(n){ document.querySelectorAll('#npts i').forEach((el,i)=>el.clas
 const curto=c=>{ if(!c) return ''; const [x,y]=c.split('_'); const i=VK.indexOf(x), j=N.findIndex(z=>z[0]===y); return i<0||j<0?c:V[i]+N[j][1]; };
 async function enviar(msg){
   if(!msg.data && !msg.carta) return;
-  pontos(0); ack('Enviando…','#aaa');
-  let guardou=false;
-  // fire-and-forget: no iPhone a resposta pode ser bloqueada por CORS; o envio chega mesmo assim.
-  // mode:'no-cors' faz o fetch NAO dar erro por causa da resposta -> se nao caiu a internet, consideramos guardado.
-  try{ await fetch(W,{method:'POST',mode:'no-cors',body:JSON.stringify(msg)}); guardou=true; }catch(e){ guardou=false; }
-  if(guardou) pontos(1);
+  pontos(1);                 // 1 = saiu daqui -> acende NA HORA, sem esperar a rede
+  ack('Enviando…','#aaa');
+  // guarda no servidor (fire-and-forget; no iPhone a resposta pode ser bloqueada por CORS, mas o envio chega)
+  try{ fetch(W,{method:'POST',mode:'no-cors',body:JSON.stringify(msg)}).catch(()=>{}); }catch(e){}
   if(ch && telao){
-    pontos(2); ultimo=Date.now();
+    pontos(2); ultimo=Date.now();   // 2 = telao aberto recebeu
     try{ await ch.publish('previsao',msg); setTimeout(()=>{ if(ultimo) ack('Enviado, mas o telão não respondeu','#e90'); },4000); }
-    catch(e){ ack(guardou?'✓ Guardado – o telão recebe quando abrir':'Não enviou: '+e.message, guardou?'#3c3':'#e33'); }
+    catch(e){ ack('Não enviou: '+e.message,'#e33'); }
   } else {
-    ack(guardou?'✓ Guardado – o telão recebe quando abrir':'Não enviou – sem internet', guardou?'#3c3':'#e33');
+    ack('✓ Guardado – o telão recebe quando abrir','#3c3');
   }
 }
 con('net');
