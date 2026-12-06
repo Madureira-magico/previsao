@@ -42,6 +42,9 @@ svg{display:block}
 #pags.drag{transition:none}
 .pg{position:relative;min-width:100%;height:100%}
 .pg img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;-webkit-user-select:none;user-select:none}
+#dockG{position:absolute;left:4.139%;top:86.14%;width:91.55%;height:11.8%;border-radius:46px;
+  background:rgba(255,255,255,.17);-webkit-backdrop-filter:blur(12px) saturate(1.4);backdrop-filter:blur(12px) saturate(1.4);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.33),inset 0 1px 1px rgba(255,255,255,.25);pointer-events:none}
 #dock{position:absolute;left:0;top:85.404%;width:100%;pointer-events:none}
 #busca{position:absolute;left:50%;top:80.3%;transform:translateX(-50%);height:3.4%;min-height:26px;padding:0 16px;border-radius:999px;display:flex;align-items:center;gap:7px;color:rgba(255,255,255,.85);font-weight:600;font-size:14px}
 #pts{position:absolute;left:0;top:78.5%;width:100%;display:flex;gap:7px;justify-content:center}
@@ -120,6 +123,7 @@ svg{display:block}
       <div class="pg"><img src="ini/pag1.webp" alt=""></div>
       <div class="pg"><img src="ini/pag2.webp" alt=""></div>
     </div>
+    <div id="dockG"></div>
     <img id="dock" src="ini/dock.webp" alt="">
     <div id="pts"><i class="on"></i><i></i></div>
     <div id="busca" class="vid"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><circle cx="10" cy="10" r="7"/><path d="M15.5 15.5 22 22" stroke-linecap="round"/></svg><span>Buscar</span></div>
@@ -245,13 +249,13 @@ function parseCarta(s){
   if(!suit){
     // atalho compacto: valor + inicial do naipe (9c, 10E, ac, kp) -> c=copas e=espadas o=ouros p=paus
     const SL={c:'copas',e:'espadas',o:'ouros',p:'paus'};
-    const mc=s.replace(/\s+/g,'').match(/^(10|dez|as|az|valete|dama|rainha|rei|[2-9ajqk])([ceop])$/);
-    if(mc && VALMAP[mc[1]]) return VALMAP[mc[1]]+'_'+SL[mc[2]];
+    const mc=s.replace(/\s+/g,'').match(/^(10|dez|as|az|valete|dama|rainha|rei|0?[1-9]|[ajqk])([ceop])$/);  // aceita zero a esquerda: 03c, 09e
+    if(mc){ const v=VALMAP[mc[1].replace(/^0(?=\d)/,'')]; if(v) return v+'_'+SL[mc[2]]; }
     return null;                                           // sem naipe (extenso, simbolo ou inicial) -> nao envia no meio da digitacao
   }
   s=s.replace(/espadas?|copas?|ouros?|paus?|de\b/g,' ');
   const toks=s.split(/[^a-z0-9]+/).filter(Boolean);
-  let val=null; for(const t of toks){ if(VALMAP[t]){ val=VALMAP[t]; break; } }
+  let val=null; for(const t of toks){ const tt=t.replace(/^0(?=\d)/,''); if(VALMAP[tt]){ val=VALMAP[tt]; break; } }
   if(!val) return null;
   return val+'_'+suit;
 }
