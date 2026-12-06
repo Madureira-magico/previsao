@@ -48,7 +48,7 @@ body.playing #dot{display:none}
 <div id="dot"></div>
 <div id="tap">Toque para começar</div>
 <div id="cfgBox">
-  <h2>Configurações <span style="font-weight:400;color:#888;font-size:14px">simpsons2 v1.5</span></h2>
+  <h2>Configurações <span style="font-weight:400;color:#888;font-size:14px">simpsons2 v1.6</span></h2>
   <label>Endereço das cartas (Cloudflare)</label><input id="cBase" placeholder="ex.: https://...workers.dev/">
   <label>Chave das cartas</label><input id="cVk">
   <label>Canal (Ably)</label><input id="cCh">
@@ -197,8 +197,8 @@ function receive(d){
   if(!d||typeof d!=='object') return;
   if(hold){ pend=Object.assign(pend||{},d); ack('guardado'); return; }
   let st=[];
-  if(d.data){ const nd=normData(d.data); const tarde=running && au.currentTime>=LOC_OUT;
-    if(nd && !tarde){ setData(nd); tarjaOk=true; st.push('data'); } else if(nd) st.push('data_tarde'); }
+  if(d.data){ const nd=normData(d.data); const t=au.currentTime; const travada=running && t>=LOC_IN && t<=LOC_OUT;   // trava a data enquanto a faixa esta na tela (nao troca na frente do publico)
+    if(nd && !travada){ setData(nd); tarjaOk=true; st.push('data'); } else if(nd) st.push('data_travada'); }
   if(d.carta){ const c=String(d.carta).toLowerCase().replace('as_','A_').replace(/^a_/,'A_');
     if(CARTAS.includes(c)){ if(switched){ st.push('carta_tarde'); } else { carta=c; loadCard(c); st.push('carta'); } } }
   if(st.some(x=>x==='data'||x==='carta')) dot.style.boxShadow='0 0 0 3px #f90';
