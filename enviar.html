@@ -23,10 +23,12 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 html,body{margin:0;overflow:hidden;background:var(--bg);color:var(--fg);
   font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%;overscroll-behavior:none}
-html{height:100%;background:#000}
-body{position:relative;height:100vh;height:var(--appH,100dvh)}
+html{height:100%;background:#000;overflow:hidden;overscroll-behavior:none}
+html.sa{min-height:min(100lvh,calc(100% + env(safe-area-inset-top,0px)))}
+html.sa body{min-height:calc(100vh + env(safe-area-inset-top,0px))}
+body{position:relative;height:var(--appH,100%)}
 svg{display:block}
-.tela{position:fixed;top:0;left:0;width:100%;height:100vh;height:var(--appH,100dvh);display:none}
+.tela{position:fixed;top:0;left:0;width:100%;height:var(--appH,100%);display:none}
 .tela.on{display:block}
 .vid{background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);
   border:.5px solid rgba(255,255,255,.14);box-shadow:0 2px 14px rgba(0,0,0,.22)}
@@ -179,7 +181,6 @@ svg{display:block}
  </div>
 </div>
 
-<script src="ably.min.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id), Q=new URLSearchParams(location.search);
@@ -214,7 +215,8 @@ async function enviar(msg){
   }
 }
 con('net');
-try{
+function conectarAbly(){
+ try{
   const ably=window.AblyPubSub?AblyPubSub.createClient({key:KEY,clientId:'assistente',echoMessages:false}):new Ably.Realtime({key:KEY,clientId:'assistente',echoMessages:false});
   ch=ably.channels.get(CH);
   const pres=async()=>{ try{ const ms=await ch.presence.get(); telao=ms.some(m=>m.clientId==='player'); }catch(e){} if(ably.connection.state==='connected') con(telao?'on':'off'); };
@@ -229,7 +231,10 @@ try{
     else if(s==='invalido') ack('Telão não entendeu o envio','#e33');
     else { ack('✓ Telão recebeu'+(s.includes('pendente')?'':(meu?'':' do mágico'))+': '+[d.data,curto(d.carta)].filter(Boolean).join(' · '),'#3c3'); pontos(3); }
     ultimo=null; });
-}catch(e){ con('net'); }
+ }catch(e){ con('net'); }
+}
+/* carrega o Ably DEPOIS, sem bloquear a tela (igual aos apps que funcionam, que nao tem script externo) */
+(function(){ const s=document.createElement('script'); s.src='ably.min.js'; s.async=true; s.onload=conectarAbly; s.onerror=()=>con('net'); (document.head||document.documentElement).appendChild(s); })();
 
 /* ---------- parsers ---------- */
 function normData(s){
@@ -320,14 +325,10 @@ $('nVolta').onclick=fecharApp;
 /* ---------- altura real da tela do iPhone (mesma tecnica da calculadora/Naipes) ---------- */
 const isStandalone=navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
 if(isStandalone) document.documentElement.classList.add('sa');
-function ajustarInicio(){
-  if(isStandalone){                                  // app na tela de inicio: usa a tela toda (innerHeight vem menor)
-    const portrait=innerHeight>=innerWidth;
-    const h=Math.max(innerHeight||0, portrait?screen.height:screen.width);
-    if(h>200) document.documentElement.style.setProperty('--appH', h+'px');
-  } else {                                           // no Safari deixa o CSS (100dvh) cuidar -> nunca fica branco
-    document.documentElement.style.removeProperty('--appH');
-  }
+function ajustarInicio(){                             // mesma tecnica dos apps que funcionam (calc/carta)
+  const portrait=innerHeight>=innerWidth; let h=innerHeight;
+  if(isStandalone && portrait) h=Math.max(innerHeight, screen.height);
+  document.documentElement.style.setProperty('--appH', h+'px');
   if(window.scrollX||window.scrollY) window.scrollTo(0,0);
 }
 ['resize','orientationchange','pageshow','focus'].forEach(ev=>addEventListener(ev,()=>{ ajustarInicio(); setTimeout(ajustarInicio,300); }));
