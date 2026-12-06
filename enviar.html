@@ -24,9 +24,9 @@
 html,body{margin:0;overflow:hidden;background:var(--bg);color:var(--fg);
   font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%;overscroll-behavior:none}
 html{height:100%;background:#000}
-body{position:relative;height:var(--appH,100%)}
+body{position:relative;height:100vh;height:var(--appH,100dvh)}
 svg{display:block}
-.tela{position:fixed;top:0;left:0;width:100%;height:var(--appH,100%);display:none}
+.tela{position:fixed;top:0;left:0;width:100%;height:100vh;height:var(--appH,100dvh);display:none}
 .tela.on{display:block}
 .vid{background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);
   border:.5px solid rgba(255,255,255,.14);box-shadow:0 2px 14px rgba(0,0,0,.22)}
@@ -317,9 +317,13 @@ $('nVolta').onclick=fecharApp;
 const isStandalone=navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
 if(isStandalone) document.documentElement.classList.add('sa');
 function ajustarInicio(){
-  const portrait=innerHeight>=innerWidth; let h=innerHeight;
-  if(isStandalone && portrait) h=Math.max(innerHeight, screen.height);   // no iPhone standalone o innerHeight vem menor -> usa a tela toda
-  document.documentElement.style.setProperty('--appH', h+'px');
+  if(isStandalone){                                  // app na tela de inicio: usa a tela toda (innerHeight vem menor)
+    const portrait=innerHeight>=innerWidth;
+    const h=Math.max(innerHeight||0, portrait?screen.height:screen.width);
+    if(h>200) document.documentElement.style.setProperty('--appH', h+'px');
+  } else {                                           // no Safari deixa o CSS (100dvh) cuidar -> nunca fica branco
+    document.documentElement.style.removeProperty('--appH');
+  }
   if(window.scrollX||window.scrollY) window.scrollTo(0,0);
 }
 ['resize','orientationchange','pageshow','focus'].forEach(ev=>addEventListener(ev,()=>{ ajustarInicio(); setTimeout(ajustarInicio,300); }));
