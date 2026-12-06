@@ -100,7 +100,7 @@ function normData(s){
   m=s.match(/^(\d{1,2})\s*([A-ZÇ]{3})/); if(m&&MESES.includes(m[2])&&+m[1]>=1&&+m[1]<=MAXD[MESES.indexOf(m[2])]) return (+m[1])+' '+m[2];
   return null;
 }
-let data=null, carta=null;
+let data=null, carta=null, tarjaOk=false;
 function layoutTarja(){   // centraliza "DATA  |  LOCAL" com a barra desenhada
   tA.textContent=data||''; tB.textContent=(cfg.local||'').toUpperCase();
   const w1=tA.getComputedTextLength()||0, w2=tB.getComputedTextLength()||0;
@@ -111,7 +111,7 @@ function layoutTarja(){   // centraliza "DATA  |  LOCAL" com a barra desenhada
   tB.setAttribute('x',bx+BARW+GAP); tB.setAttribute('y',BL); tB.setAttribute('text-anchor','start');
 }
 function setData(d){data=d; layoutTarja();}
-setData(normData(cfg.date)||hoje());
+setData(normData(cfg.date)||hoje()); tarjaOk=!!cfg.date;   // so mostra a tarja de cara se houver data fixa configurada
 
 // ===== reproducao (a musica e o relogio) =====
 let running=false, switched=false, loaded=null, paused=false;
@@ -127,7 +127,7 @@ function doSwitch(){
   if(B.requestVideoFrameCallback) B.requestVideoFrameCallback(show); else B.addEventListener('playing',show,{once:true});
   const tryPlay=(k)=>B.play().catch(e=>{ if(k<20) setTimeout(()=>tryPlay(k+1),50); }); tryPlay(0);
 }
-function overlay(t){ tarja.style.opacity = (t>=LOC_IN && t<=LOC_OUT) ? 1 : 0; }   // mostra a tarja so na janela do locutor
+function overlay(t){ tarja.style.opacity = (tarjaOk && t>=LOC_IN && t<=LOC_OUT) ? 1 : 0; }   // mostra a tarja so na janela do locutor E com data confirmada (evita piscar valor antigo)
 
 let stallT=0, stalled=false, holdSync=0;
 function clock(){
@@ -165,7 +165,7 @@ function resetPlay(){
   A.currentTime=0; A.playbackRate=1; B.playbackRate=1; au.pause(); au.currentTime=0; overlay(0); document.body.classList.remove('playing');
   if(loaded){ try{ B.currentTime=0; }catch(e){} }
 }
-function clearInputs(){ carta=null; loaded=null; B.removeAttribute('src'); B.load(); setData(normData(cfg.date)||hoje()); dot.style.boxShadow=''; loadCard(padrao()); updInfo(); }
+function clearInputs(){ carta=null; loaded=null; B.removeAttribute('src'); B.load(); setData(normData(cfg.date)||hoje()); tarjaOk=!!cfg.date; dot.style.boxShadow=''; loadCard(padrao()); updInfo(); }
 async function start(){
   if(running) return; resetPlay(); $('tap').style.display='none';
   try{ await document.fonts.load('116px TarjaFree'); }catch(e){}
@@ -198,7 +198,7 @@ function receive(d){
   if(hold){ pend=Object.assign(pend||{},d); ack('guardado'); return; }
   let st=[];
   if(d.data){ const nd=normData(d.data); const tarde=running && au.currentTime>=LOC_OUT;
-    if(nd && !tarde){ setData(nd); st.push('data'); } else if(nd) st.push('data_tarde'); }
+    if(nd && !tarde){ setData(nd); tarjaOk=true; st.push('data'); } else if(nd) st.push('data_tarde'); }
   if(d.carta){ const c=String(d.carta).toLowerCase().replace('as_','A_').replace(/^a_/,'A_');
     if(CARTAS.includes(c)){ if(switched){ st.push('carta_tarde'); } else { carta=c; loadCard(c); st.push('carta'); } } }
   if(st.some(x=>x==='data'||x==='carta')) dot.style.boxShadow='0 0 0 3px #f90';
@@ -242,7 +242,7 @@ $('bClose').onclick=()=>{ $('cfgBox').style.display='none'; document.body.classL
 $('bSave').onclick=()=>{ const chg=$('cCh').value.trim()!==cfg.ch;
   cfg.base=$('cBase').value.trim(); cfg.vk=$('cVk').value.trim(); cfg.ch=$('cCh').value.trim()||'relogio:simpsons';
   cfg.local=$('cLocal').value.trim()||'PARIS - FRANÇA'; cfg.card=$('cCard').value; cfg.auto=+$('cAuto').value; cfg.date=normData($('cDate').value)||'';
-  save(); setData(normData(cfg.date)||hoje()); prep(); if(chg) connect(); $('bClose').onclick(); };
+  save(); setData(normData(cfg.date)||hoje()); tarjaOk=!!cfg.date; prep(); if(chg) connect(); $('bClose').onclick(); };
 document.addEventListener('keydown',e=>{
   if($('cfgBox').style.display==='block'){ if(e.key==='Escape') $('bClose').onclick(); return; }
   if(e.key==='c'||e.key==='C') openCfg();
