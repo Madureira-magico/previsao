@@ -65,8 +65,8 @@ body.playing #dot{display:none}
 // ===== geometria/tempos do filme novo =====
 const FPS=30, CUT_S=39.6;            // parte comum dura 39,6s; depois entra a carta
 const LOC_IN=17.1, LOC_OUT=24.9;     // janela em que o locutor (faixa vermelha) esta na tela
-// tarja na tela (medido): FreeSans 116, linha de base 1012, barra 19x85, centralizado
-const BL=1012, BARW=19, CAPH=85, GAP=40;
+// tarja na tela (medido): FreeSans 116, linha de base 1012, barra fina e mais alta que as letras
+const BL=1012, BARW=11, CAPH=85, GAP=40, BARTOP=20, BARBOT=14;
 const MAXD=[31,29,31,30,31,30,31,31,30,31,30,31];
 const MESES=['JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV','DEZ'];
 const NAIPES=['paus','copas','ouros','espadas'], VAL=['A','2','3','4','5','6','7','8','9','10','valete','dama','rei'];
@@ -107,7 +107,7 @@ function layoutTarja(){   // centraliza "DATA  |  LOCAL" com a barra desenhada
   const tot=w1+GAP+BARW+GAP+w2, x=(1920-tot)/2;
   tA.setAttribute('x',x); tA.setAttribute('y',BL); tA.setAttribute('text-anchor','start');
   const bx=x+w1+GAP;
-  tBar.setAttribute('x',bx); tBar.setAttribute('y',BL-CAPH); tBar.setAttribute('width',BARW); tBar.setAttribute('height',CAPH);
+  tBar.setAttribute('x',bx); tBar.setAttribute('y',BL-CAPH-BARTOP); tBar.setAttribute('width',BARW); tBar.setAttribute('height',CAPH+BARTOP+BARBOT);
   tB.setAttribute('x',bx+BARW+GAP); tB.setAttribute('y',BL); tB.setAttribute('text-anchor','start');
 }
 function setData(d){data=d; layoutTarja();}
