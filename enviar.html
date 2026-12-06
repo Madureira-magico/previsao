@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Notas">
 <link rel="apple-touch-icon" href="ini/notas-icon.png">
 <link rel="icon" href="ini/notas-icon.png">
@@ -32,20 +32,23 @@ svg{display:block}
 .circ{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--fg)}
 
 /* ===== tela de inicio (home falsa) ===== */
-#inicio{background:#0b1020;overflow:hidden}
-#iniFundo{position:absolute;inset:0;background:linear-gradient(160deg,#20304f,#0b1020 60%,#05070d)}
+#inicio{background:#000;overflow:hidden}
+#iniFundo{position:absolute;inset:0;background:#000 url('ini/papel.jpg') center/cover no-repeat}
+/* palco com a proporcao do iPhone (1184x2576), cobrindo a tela toda -> proporcional e sem distorcer */
+#palco{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:100vw;height:calc(100vw * 2576 / 1184)}
+@media (max-aspect-ratio: 1184 / 2576){#palco{height:100dvh;height:100vh;width:calc(100vh * 1184 / 2576)}}
 #pags{position:absolute;inset:0;display:flex;will-change:transform;transition:transform .32s cubic-bezier(.22,.9,.3,1)}
 #pags.drag{transition:none}
 .pg{position:relative;min-width:100%;height:100%}
-.pg img{position:absolute;left:0;top:0;width:100%;height:auto;pointer-events:none;-webkit-user-select:none;user-select:none}
-#dock{position:absolute;left:0;top:85.4%;width:100%;pointer-events:none}
+.pg img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;-webkit-user-select:none;user-select:none}
+#dock{position:absolute;left:0;top:85.404%;width:100%;pointer-events:none}
 #busca{position:absolute;left:50%;top:80.3%;transform:translateX(-50%);height:3.4%;min-height:26px;padding:0 16px;border-radius:999px;display:flex;align-items:center;gap:7px;color:rgba(255,255,255,.85);font-weight:600;font-size:14px}
 #pts{position:absolute;left:0;top:78.5%;width:100%;display:flex;gap:7px;justify-content:center}
 #pts i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.4)}
 #pts i.on{background:#fff}
 .toque{position:absolute;z-index:5}
-#tSet{left:4%;top:9%;width:21%;height:9%}
-#tNot{left:27%;top:9%;width:21%;height:9%}
+#tSet{left:5%;top:9.5%;width:20%;height:9%}
+#tNot{left:28%;top:9.5%;width:20%;height:9%}
 
 /* ===== menu ===== */
 #menu{background:rgba(0,0,0,.45);z-index:50}
@@ -74,7 +77,9 @@ svg{display:block}
 #notas.digitando #nbaixo{opacity:0;pointer-events:none}
 .nbp{height:50px;border-radius:25px;display:flex;align-items:center;gap:26px;padding:0 22px;color:var(--fg)}
 .nbn{width:50px;height:50px}
-#nStatus{position:absolute;left:0;right:0;top:calc(var(--st) + 54px);text-align:center;font-size:13px;min-height:18px;z-index:3;pointer-events:none;transition:opacity .3s}
+.pts{display:flex;gap:5px}
+.pts i{width:6px;height:6px;border-radius:50%;background:#a1a1a6;transition:background .3s}
+.pts i.on{background:#ffcc00}
 
 /* ===== tradicional (controle de hoje) ===== */
 #trad{background:#111;color:#eee}
@@ -110,15 +115,17 @@ svg{display:block}
 <!-- ===== HOME FALSA ===== -->
 <div class="tela on" id="inicio">
   <div id="iniFundo"></div>
-  <div id="pags">
-    <div class="pg"><img src="ini/pag1.webp" alt=""></div>
-    <div class="pg"><img src="ini/pag2.webp" alt=""></div>
+  <div id="palco">
+    <div id="pags">
+      <div class="pg"><img src="ini/pag1.webp" alt=""></div>
+      <div class="pg"><img src="ini/pag2.webp" alt=""></div>
+    </div>
+    <img id="dock" src="ini/dock.webp" alt="">
+    <div id="pts"><i class="on"></i><i></i></div>
+    <div id="busca" class="vid"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><circle cx="10" cy="10" r="7"/><path d="M15.5 15.5 22 22" stroke-linecap="round"/></svg><span>Buscar</span></div>
+    <div class="toque" id="tSet"></div>
+    <div class="toque" id="tNot"></div>
   </div>
-  <img id="dock" src="ini/dock.webp" alt="">
-  <div id="pts"><i class="on"></i><i></i></div>
-  <div id="busca" class="vid"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><circle cx="10" cy="10" r="7"/><path d="M15.5 15.5 22 22" stroke-linecap="round"/></svg><span>Buscar</span></div>
-  <div class="toque" id="tSet"></div>
-  <div class="toque" id="tNot"></div>
 </div>
 
 <!-- ===== MENU ===== -->
@@ -136,11 +143,10 @@ svg{display:block}
   <div class="ncab">
     <div class="circ vid" id="nVolta"><svg width="14" height="22" viewBox="0 0 14 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2L3 11l8 9"/></svg></div>
     <div class="ndir">
-      <div class="npil vid"><svg width="20" height="24" viewBox="0 0 22 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 16V2M6 7l5-5 5 5M4 11H2v13h18V11h-2"/></svg><svg width="5" height="20" viewBox="0 0 5 20" fill="currentColor"><circle cx="2.5" cy="3" r="2"/><circle cx="2.5" cy="10" r="2"/><circle cx="2.5" cy="17" r="2"/></svg></div>
+      <div class="npil vid"><svg width="20" height="24" viewBox="0 0 22 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 16V2M6 7l5-5 5 5M4 11H2v13h18V11h-2"/></svg><span class="pts" id="npts"><i></i><i></i><i></i></span></div>
       <div class="nok" id="nOk"><svg width="22" height="18" viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9.5l6 6L20 2.5"/></svg></div>
     </div>
   </div>
-  <div id="nStatus"></div>
   <div id="ntexto" contenteditable="true" autocapitalize="sentences" autocorrect="off" spellcheck="true" data-ph="Nova nota"></div>
   <div id="nbaixo">
     <div class="nbp vid">
@@ -185,18 +191,18 @@ let ch=null, telao=false, ultimo=null;
 function con(state){ const c={on:['#3c3','Telão conectado'],off:['#e33','Telão não está aberto'],net:['#e90','Sem internet – reconectando…']}[state];
   const i=$('con').querySelector('i'), s=$('con').querySelector('span');
   i.style.background=c[0]; s.textContent=c[1]; $('con').style.color=c[0]; }
-function ack(t,c){ $('ack').textContent=t; $('ack').style.color=c; nstatus(t,c); }
-let nstT=0;
-function nstatus(t,c){ const e=$('nStatus'); e.textContent=t||''; e.style.color=c||'var(--fg2)'; e.style.opacity=1;
-  clearTimeout(nstT); if(t) nstT=setTimeout(()=>{ e.style.opacity=0; },3500); }
+function ack(t,c){ $('ack').textContent=t; $('ack').style.color=c; }   /* texto so no modo tradicional (nao aparece no bloco) */
+/* sinal secreto nos 3 pontinhos do bloco: 1 = saiu daqui, 2 = telao aberto, 3 = telao confirmou */
+function pontos(n){ document.querySelectorAll('#npts i').forEach((el,i)=>el.classList.toggle('on', i<n)); }
 const curto=c=>{ if(!c) return ''; const [x,y]=c.split('_'); const i=VK.indexOf(x), j=N.findIndex(z=>z[0]===y); return i<0||j<0?c:V[i]+N[j][1]; };
 async function enviar(msg){
   if(!msg.data && !msg.carta) return;
-  ack('Enviando…','#aaa');
+  pontos(0); ack('Enviando…','#aaa');
   let guardou=false;
   try{ const r=await fetch(W,{method:'POST',body:JSON.stringify(msg)}); guardou=r.ok; }catch(e){}
+  if(guardou) pontos(1);
   if(ch && telao){
-    ultimo=Date.now();
+    pontos(2); ultimo=Date.now();
     try{ await ch.publish('previsao',msg); setTimeout(()=>{ if(ultimo) ack('Enviado, mas o telão não respondeu','#e90'); },4000); }
     catch(e){ ack(guardou?'✓ Guardado – o telão recebe quando abrir':'Não enviou: '+e.message, guardou?'#3c3':'#e33'); }
   } else {
@@ -217,7 +223,7 @@ try{
     else if(s==='padrao') ack('Nenhuma carta chegou – entrou a carta padrão','#e90');
     else if(s==='guardado') ack('✓ Telão guardou para a próxima apresentação','#3c3');
     else if(s==='invalido') ack('Telão não entendeu o envio','#e33');
-    else ack('✓ Telão recebeu'+(s.includes('pendente')?'':(meu?'':' do mágico'))+': '+[d.data,curto(d.carta)].filter(Boolean).join(' · '),'#3c3');
+    else { ack('✓ Telão recebeu'+(s.includes('pendente')?'':(meu?'':' do mágico'))+': '+[d.data,curto(d.carta)].filter(Boolean).join(' · '),'#3c3'); pontos(3); }
     ultimo=null; });
 }catch(e){ con('net'); }
 
@@ -236,7 +242,13 @@ function parseCarta(s){
   s=s.replace(/♠/g,' espadas ').replace(/♥/g,' copas ').replace(/♦/g,' ouros ').replace(/♣/g,' paus ');
   let suit=null;
   if(/espada/.test(s)) suit='espadas'; else if(/copa/.test(s)) suit='copas'; else if(/ouro/.test(s)) suit='ouros'; else if(/pau/.test(s)) suit='paus';
-  if(!suit) return null;                                   // exige naipe por extenso (ou simbolo) -> nao envia no meio da digitacao
+  if(!suit){
+    // atalho compacto: valor + inicial do naipe (9c, 10E, ac, kp) -> c=copas e=espadas o=ouros p=paus
+    const SL={c:'copas',e:'espadas',o:'ouros',p:'paus'};
+    const mc=s.replace(/\s+/g,'').match(/^(10|dez|as|az|valete|dama|rainha|rei|[2-9ajqk])([ceop])$/);
+    if(mc && VALMAP[mc[1]]) return VALMAP[mc[1]]+'_'+SL[mc[2]];
+    return null;                                           // sem naipe (extenso, simbolo ou inicial) -> nao envia no meio da digitacao
+  }
   s=s.replace(/espadas?|copas?|ouros?|paus?|de\b/g,' ');
   const toks=s.split(/[^a-z0-9]+/).filter(Boolean);
   let val=null; for(const t of toks){ if(VALMAP[t]){ val=VALMAP[t]; break; } }
