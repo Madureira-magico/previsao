@@ -36,8 +36,7 @@ svg{display:block}
 /* ===== tela de inicio (home falsa) ===== */
 #inicio{background:#000;overflow:hidden}
 /* palco = area do print do iPhone (1184x2576) COBRINDO a tela toda; dimensoes no JS (ajustarInicio) */
-#palco{position:absolute;inset:0;overflow:hidden;will-change:transform,filter,opacity}
-#notas,#trad{will-change:transform,opacity}
+#palco{position:absolute;inset:0;overflow:hidden}
 #iniFundo{position:absolute;inset:0;background:#000 url('ini/papel.jpg') center/cover no-repeat}
 #pags{position:absolute;inset:0;display:flex;will-change:transform;transition:transform .32s cubic-bezier(.22,.9,.3,1)}
 #pags.drag{transition:none}
@@ -277,18 +276,18 @@ function abrirApp(tela, origem){
   if(tela==='trad') tdraw();
   $('menu').classList.remove('on');
   $('inicio').classList.add('on'); atual=tela; // home fica atras pra dar o zoom/desfoque
-  pal.style.transition='none'; pal.style.transformOrigin=origem||'50% 42%'; pal.style.transform='none'; pal.style.opacity='1'; pal.style.filter='none';
+  pal.style.transition='none'; pal.style.transformOrigin=origem||'50% 42%'; pal.style.transform='none'; pal.style.opacity='1';
   el.style.transformOrigin=origem||'50% 42%';
   el.style.transition='none'; el.style.transform='scale(.12)'; el.style.opacity='0';
   el.classList.add('on');
   if(tela==='notas') $('ntexto').focus();      // foco no mesmo toque -> teclado sobe junto
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
     el.style.transition='transform .42s '+EASE+', opacity .26s'; el.style.transform='none'; el.style.opacity='1';
-    pal.style.transition='transform .42s '+EASE+', opacity .32s, filter .42s'; pal.style.transform='scale(1.35)'; pal.style.opacity='0'; pal.style.filter='blur(4px)';
+    pal.style.transition='transform .42s '+EASE+', opacity .32s'; pal.style.transform='scale(1.35)'; pal.style.opacity='0';
   }));
   setTimeout(()=>{ $('inicio').classList.remove('on');
     el.style.transition=''; el.style.transform=''; el.style.opacity='';
-    pal.style.transition=''; pal.style.transform=''; pal.style.opacity=''; pal.style.filter=''; },470);
+    pal.style.transition=''; pal.style.transform=''; pal.style.opacity=''; },470);
 }
 function fecharApp(){
   const tela=telaApp||atual;
@@ -296,15 +295,15 @@ function fecharApp(){
   const el=$(tela), pal=$('palco');
   if(tela==='notas') $('ntexto').blur();
   $('inicio').classList.add('on'); atual='inicio';
-  pal.style.transition='none'; pal.style.transformOrigin=origemApp; pal.style.transform='scale(1.25)'; pal.style.opacity='0'; pal.style.filter='blur(4px)';
+  pal.style.transition='none'; pal.style.transformOrigin=origemApp; pal.style.transform='scale(1.25)'; pal.style.opacity='0';
   el.style.transformOrigin=origemApp;
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    pal.style.transition='transform .44s '+EASE+', opacity .32s, filter .42s'; pal.style.transform='none'; pal.style.opacity='1'; pal.style.filter='none';
+    pal.style.transition='transform .44s '+EASE+', opacity .32s'; pal.style.transform='none'; pal.style.opacity='1';
     el.style.transition='transform .34s cubic-bezier(.4,0,.7,1), opacity .3s'; el.style.transform='scale(.12)'; el.style.opacity='0';
   }));
   setTimeout(()=>{ el.classList.remove('on');
     el.style.transition=''; el.style.transform=''; el.style.opacity='';
-    pal.style.transition=''; pal.style.transform=''; pal.style.opacity=''; pal.style.filter='';
+    pal.style.transition=''; pal.style.transform=''; pal.style.opacity='';
     ajustarInicio(); if(tela==='notas') limparNotas(); },460);   // volta zerado
   telaApp=null;
 }
