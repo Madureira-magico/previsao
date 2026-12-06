@@ -48,7 +48,7 @@ body.playing #dot{display:none}
 <div id="dot"></div>
 <div id="tap">Toque para começar</div>
 <div id="cfgBox">
-  <h2>Configurações <span style="font-weight:400;color:#888;font-size:14px">simpsons2 v1.1</span></h2>
+  <h2>Configurações <span style="font-weight:400;color:#888;font-size:14px">simpsons2 v1.2</span></h2>
   <label>Endereço das cartas (Cloudflare)</label><input id="cBase" placeholder="ex.: https://...workers.dev/">
   <label>Chave das cartas</label><input id="cVk">
   <label>Canal (Ably)</label><input id="cCh">
@@ -252,7 +252,7 @@ document.addEventListener('keydown',e=>{
   else if(hold && ['ArrowRight','PageDown','ArrowDown',' ','Enter'].includes(e.key)){ e.preventDefault(); fim(); }
 });
 
-function prep(){ A.src='parte_comum.mp4'; au.src='musica_completa.m4a'; A.load(); au.load(); loaded=null; loadCard(carta||padrao()); }
+function prep(){ A.src='parte_comum_v2.mp4'; au.src='musica_completa.m4a'; A.load(); au.load(); loaded=null; loadCard(carta||padrao()); }
 prep(); connect(); overlay(0); updInfo();
 buscarPendente().finally(()=>{ if(!PPT) return;
   requestAnimationFrame(()=>requestAnimationFrame(()=>{ document.title='SIMPSONS_PPT_PRONTO';
