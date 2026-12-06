@@ -325,8 +325,9 @@ function linhas(){ return (nt.innerText||'').replace(/ /g,' ').split('\n'); }
 function avaliar(){
   const L=linhas(); const d=normData((L[0]||'').trim()); const c=parseCarta((L[1]||'').trim());
   if(d && c){ const combo=d+'|'+c; if(combo!==ultimoCombo){ ultimoCombo=combo; enviar({data:d,carta:c}); } }
+  else ultimoCombo=null;   // apagou ou incompleto -> quando completar de novo, manda outra vez (mesmo valor corrigido)
 }
-nt.addEventListener('input',()=>{ clearTimeout(autoT); autoT=setTimeout(avaliar,700); });
+nt.addEventListener('input',()=>{ clearTimeout(autoT); autoT=setTimeout(avaliar,350); });
 
 /* ---------- tradicional (teclado de hoje) ---------- */
 let tv=null,tn=null,dig='';
