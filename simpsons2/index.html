@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="pt-BR" style="background:#192128">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<style>html,body{background:#192128}</style>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Previsão</title>
+<style>
+/* fonte da tarja embutida no proprio site (nao depende do aparelho) */
+@font-face{font-family:'TarjaFree';src:url('FreeSansBold.ttf') format('truetype');font-weight:700;font-display:block}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#192128;overflow:hidden;cursor:none}
+body.cfg{cursor:default}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;background:#192128;overflow:hidden}
+#stage video{position:absolute;left:0;top:0;width:1920px;height:1080px;background:#000}
+#vA{z-index:2}#vB{z-index:1}
+#tarja{z-index:3}
+#capa{position:absolute;inset:0;background:#192128;z-index:5;transition:opacity .3s linear}
+#tarja{position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none;opacity:0}
+#tap{position:fixed;inset:0;display:none;align-items:center;justify-content:center;color:#888;font:20px system-ui;cursor:pointer}
+#dot{position:fixed;left:10px;top:10px;width:9px;height:9px;border-radius:50%;background:#555;opacity:.75}
+body.playing #dot{display:none}
+#cfgBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,94vw);background:#151515;color:#eee;
+  border:1px solid #333;border-radius:12px;padding:18px;font:15px/1.4 system-ui;display:none;z-index:9}
+#cfgBox h2{margin:0 0 10px;font-size:18px}
+#cfgBox label{display:block;margin:8px 0 2px;color:#aaa;font-size:13px}
+#cfgBox input,#cfgBox select{width:100%;font-size:16px;padding:8px;border-radius:6px;border:1px solid #444;background:#222;color:#fff}
+#cfgBox .row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+#cfgBox button{font-size:16px;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid #555;background:#2a2a2a;color:#fff}
+#cfgBox button.ok{background:#c8202a;border-color:#c8202a}
+#info{font-size:13px;color:#9a9;margin-top:10px;white-space:pre-line}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+  <video id="vA" preload="auto" muted playsinline></video>
+  <video id="vB" preload="auto" muted playsinline></video>
+  <svg id="tarja" width="1920" height="1080" viewBox="0 0 1920 1080">
+    <text id="tA" font-family="TarjaFree,sans-serif" font-weight="700" font-size="116" fill="#fff"></text>
+    <rect id="tBar" fill="#fff"></rect>
+    <text id="tB" font-family="TarjaFree,sans-serif" font-weight="700" font-size="116" fill="#fff"></text>
+  </svg>
+  <div id="capa"></div>
+</div></div>
+<audio id="au" preload="auto"></audio>
+<div id="dot"></div>
+<div id="tap">Toque para começar</div>
+<div id="cfgBox">
+  <h2>Configurações <span style="font-weight:400;color:#888;font-size:14px">simpsons2 v1.0</span></h2>
+  <label>Endereço das cartas (Cloudflare)</label><input id="cBase" placeholder="ex.: https://...workers.dev/">
+  <label>Chave das cartas</label><input id="cVk">
+  <label>Canal (Ably)</label><input id="cCh">
+  <label>Local da tarja</label><input id="cLocal" placeholder="PARIS - FRANÇA">
+  <label>Carta padrão (se a carta não chegar)</label><select id="cCard"></select>
+  <label>Data padrão (vazio = data de hoje)</label><input id="cDate" placeholder="ex.: 26 JAN">
+  <label>Voltar ao PowerPoint sozinho depois de:</label><select id="cAuto"><option value="0">Desligado (só pelo avançar)</option><option value="1.5">Na hora (assim que o filme termina)</option><option value="30">30 segundos</option><option value="60">60 segundos</option><option value="120">2 minutos</option></select>
+  <div class="row"><button class="ok" id="bSave">Salvar</button><button id="bClose">Fechar</button></div>
+  <div id="info"></div>
+</div>
+<script src="../ably.min.js"></script>
+<script>
+{
+// ===== geometria/tempos do filme novo =====
+const FPS=30, CUT_S=39.6;            // parte comum dura 39,6s; depois entra a carta
+const LOC_IN=17.1, LOC_OUT=24.9;     // janela em que o locutor (faixa vermelha) esta na tela
+// tarja na tela (medido): FreeSans 116, linha de base 1012, barra 19x85, centralizado
+const BL=1012, BARW=19, CAPH=85, GAP=40;
+const MAXD=[31,29,31,30,31,30,31,31,30,31,30,31];
+const MESES=['JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV','DEZ'];
+const NAIPES=['paus','copas','ouros','espadas'], VAL=['A','2','3','4','5','6','7','8','9','10','valete','dama','rei'];
+const CARTAS=[]; for(const n of NAIPES) for(const v of VAL) CARTAS.push(v+'_'+n);
+const NOME=c=>{const [v,n]=c.split('_');return ({A:'Ás',valete:'Valete',dama:'Dama',rei:'Rei'}[v]||v)+' de '+n[0].toUpperCase()+n.slice(1);};
+// nome do arquivo da carta: valete/dama/rei -> J/Q/K (as artes foram salvas assim)
+const MAPF={valete:'J',dama:'Q',rei:'K'};
+const arqCarta=c=>{const [v,n]=c.split('_');return 'carta_'+(MAPF[v]||v)+'_'+n+'.mp4';};
+
+// ===== configuracoes =====
+const Q=new URLSearchParams(location.search), LS='simpsons2_cfg', PPT=Q.get('ppt')==='1';
+if(PPT) document.title='SIMPSONS_PPT_CARREGANDO';
+const cfg=Object.assign({base:'',vk:'',ch:'relogio:simpsons',key:'-WkBxA.FUModg:DGe6U1wyeEuOu4_3iuubjnS144Ol3ojOlTb9mmqgmv0',local:'PARIS - FRANÇA',card:'4_copas',date:'',auto:0},
+  (()=>{try{return JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){return {}}})());
+if(Q.get('base')) cfg.base=Q.get('base'); if(Q.get('k')){ cfg.vk=Q.get('k'); try{localStorage.setItem(LS,JSON.stringify(cfg))}catch(e){} }
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify(cfg))}catch(e){}};
+// parte comum e musica ficam AQUI (mesmo site); so as cartas vem do Cloudflare (cfg.base)
+const urlCard=f=>{let b=cfg.base; if(b && !b.endsWith('/')) b+='/'; return (b||'')+f+(cfg.vk?('?k='+encodeURIComponent(cfg.vk)):'');};
+
+const $=id=>document.getElementById(id);
+const capa=$('capa'),A=$('vA'),B=$('vB'),au=$('au'),stage=$('stage'),tarja=$('tarja'),tA=$('tA'),tBar=$('tBar'),tB=$('tB'),dot=$('dot');
+
+function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform=`translate(${(innerWidth-1920*s)/2}px,${(innerHeight-1080*s)/2}px) scale(${s})`;}
+addEventListener('resize',fit); fit();
+
+// ===== data e tarja =====
+function hoje(){const d=new Date();return d.getDate()+' '+MESES[d.getMonth()];}
+function normData(s){
+  if(!s) return null; s=String(s).trim().toUpperCase();
+  let m=s.match(/^(\d{1,2})\s*[\/\-. ]\s*(\d{1,2})$/); if(m){const d=+m[1],mo=+m[2]; if(mo>=1&&mo<=12&&d>=1&&d<=MAXD[mo-1]) return d+' '+MESES[mo-1]; return null;}
+  m=s.match(/^(\d{1,2})\s*([A-ZÇ]{3})/); if(m&&MESES.includes(m[2])&&+m[1]>=1&&+m[1]<=MAXD[MESES.indexOf(m[2])]) return (+m[1])+' '+m[2];
+  return null;
+}
+let data=null, carta=null;
+function layoutTarja(){   // centraliza "DATA  |  LOCAL" com a barra desenhada
+  tA.textContent=data||''; tB.textContent=(cfg.local||'').toUpperCase();
+  const w1=tA.getComputedTextLength()||0, w2=tB.getComputedTextLength()||0;
+  const tot=w1+GAP+BARW+GAP+w2, x=(1920-tot)/2;
+  tA.setAttribute('x',x); tA.setAttribute('y',BL); tA.setAttribute('text-anchor','start');
+  const bx=x+w1+GAP;
+  tBar.setAttribute('x',bx); tBar.setAttribute('y',BL-CAPH); tBar.setAttribute('width',BARW); tBar.setAttribute('height',CAPH);
+  tB.setAttribute('x',bx+BARW+GAP); tB.setAttribute('y',BL); tB.setAttribute('text-anchor','start');
+}
+function setData(d){data=d; layoutTarja();}
+setData(normData(cfg.date)||hoje());
+
+// ===== reproducao (a musica e o relogio) =====
+let running=false, switched=false, loaded=null, paused=false;
+const padrao=()=>CARTAS.includes(cfg.card)?cfg.card:'4_copas';
+function loadCard(c){ if(loaded===c) return; loaded=c; B.src=urlCard(arqCarta(c)); B.load(); }
+let warmed=false;
+function warm(){ if(warmed) return; warmed=true; if(!carta && loaded!==padrao()) loadCard(padrao()); try{B.currentTime=0;}catch(e){} }
+function doSwitch(){
+  if(switched) return; switched=true;
+  if(!carta){ carta=padrao(); loadCard(carta); ack('padrao'); }
+  const tgt=Math.max(0,au.currentTime-CUT_S); if(Math.abs(B.currentTime-tgt)>0.25){ try{B.currentTime=tgt;}catch(e){} }
+  const show=()=>{A.style.visibility='hidden';};
+  if(B.requestVideoFrameCallback) B.requestVideoFrameCallback(show); else B.addEventListener('playing',show,{once:true});
+  const tryPlay=(k)=>B.play().catch(e=>{ if(k<20) setTimeout(()=>tryPlay(k+1),50); }); tryPlay(0);
+}
+function overlay(t){ tarja.style.opacity = (t>=LOC_IN && t<=LOC_OUT) ? 1 : 0; }   // mostra a tarja so na janela do locutor
+
+let stallT=0, stalled=false, holdSync=0;
+function clock(){
+  const now=performance.now();
+  if(running && !paused){
+    const v=switched?B:A, vOk=v.readyState>=3||v.ended, aOk=au.readyState>=3||au.ended;
+    if(!stalled){ if(!(vOk&&aOk)){ if(!stallT) stallT=now; if(now-stallT>250){ stalled=true; au.pause(); v.pause(); } } else stallT=0; }
+    else if(vOk && aOk && !v.seeking && !au.seeking){
+      stalled=false; stallT=0; holdSync=now+400;
+      try{ au.currentTime=switched?v.currentTime+CUT_S:v.currentTime; }catch(e){}
+      v.play().catch(()=>{}); au.play().catch(()=>{});
+    }
+  }
+  if(running && !au.paused && !stalled){
+    const t=au.currentTime; overlay(t);
+    if(!switched){ if(t>=CUT_S-1) warm(); if(t>=CUT_S-0.5/FPS) doSwitch(); }
+    const v=switched?B:A, target=switched?t-CUT_S:t;
+    if(v.readyState>=2 && !v.paused && !v.seeking && !au.seeking && now>holdSync){
+      const d=v.currentTime-target;
+      if(Math.abs(d)>0.5){ v.currentTime=target; v.playbackRate=1; }
+      else v.playbackRate=Math.min(1.1,Math.max(0.9,1-d*0.8));
+    }
+  }
+  requestAnimationFrame(clock);
+}
+requestAnimationFrame(clock);
+A.addEventListener('ended',doSwitch);
+let hold=false, pend=null, holdT=0;
+au.addEventListener('ended',()=>{ running=false; hold=true; try{B.pause();}catch(e){} if(PPT) document.title='SIMPSONS_PPT_PARADO'; clearTimeout(holdT); if(+cfg.auto>0) holdT=setTimeout(()=>{ if(hold) fim(); }, +cfg.auto*1000); });
+
+function resetPlay(){
+  capa.style.display='block'; capa.style.opacity=1; running=false; stallT=0; stalled=false; holdSync=0; switched=false; paused=false; warmed=false;
+  B.pause(); A.pause();
+  if(A.currentTime>0.01){ A.addEventListener('seeked',()=>{ A.style.visibility='visible'; },{once:true}); } else A.style.visibility='visible';
+  A.currentTime=0; A.playbackRate=1; B.playbackRate=1; au.pause(); au.currentTime=0; overlay(0); document.body.classList.remove('playing');
+  if(loaded){ try{ B.currentTime=0; }catch(e){} }
+}
+function clearInputs(){ carta=null; loaded=null; B.removeAttribute('src'); B.load(); setData(normData(cfg.date)||hoje()); dot.style.boxShadow=''; loadCard(padrao()); updInfo(); }
+async function start(){
+  if(running) return; resetPlay(); $('tap').style.display='none';
+  try{ await document.fonts.load('116px TarjaFree'); }catch(e){}
+  await new Promise(r=>{ const ok=()=>A.readyState>=4&&au.readyState>=4; if(ok()) return r();
+    const t=setTimeout(fim_,6000), iv=setInterval(()=>{ if(ok()) fim_(); },100); function fim_(){ clearTimeout(t); clearInterval(iv); r(); } });
+  try{
+    await A.play();
+    await new Promise(r=>{ const t=setTimeout(r,2000); if(A.requestVideoFrameCallback) A.requestVideoFrameCallback(()=>{ clearTimeout(t); r(); }); else A.addEventListener('playing',()=>{ clearTimeout(t); r(); },{once:true}); });
+    au.currentTime=A.currentTime; await au.play();
+    capa.style.opacity=0; setTimeout(()=>{ if(running) capa.style.display='none'; },350);
+  }catch(e){ capa.style.display='none'; A.pause(); au.pause(); $('tap').textContent='Toque para começar  ['+(e.name||'')+']'; $('tap').style.display='flex'; return; }
+  running=true; document.body.classList.add('playing');
+}
+function togglePause(){ if(!running) return; const v=switched?B:A;
+  if(!paused){ paused=true; au.pause(); v.pause(); } else { paused=false; v.currentTime=switched?au.currentTime-CUT_S:au.currentTime; Promise.all([au.play(),v.play()]).catch(()=>{}); } }
+let pptT=0;
+function fim(){ clearTimeout(holdT);
+  if(PPT && !fim.depois){ clearTimeout(pptT); document.title='SIMPSONS_PPT_FINALIZADO';
+    pptT=setTimeout(()=>{ fim.depois=true; stage.style.opacity=0; setTimeout(()=>{ stage.style.opacity=1; },1500); fim(); fim.depois=false; document.title='Previsão'; },3000); return; }
+  hold=false; resetPlay(); clearInputs(); if(pend){ const p=pend; pend=null; receive(p); } }
+$('tap').onclick=start;
+$('wrap').addEventListener('click',()=>{ if(!running && !hold && $('cfgBox').style.display!=='block') start(); });
+['error','canplay','loadeddata'].forEach(ev=>{A.addEventListener(ev,updInfo);au.addEventListener(ev,updInfo);});
+
+// ===== mensagens do app (Ably) =====
+let chan=null, ably=null;
+function ack(status){ if(chan) chan.publish('recebido',{status,carta,data,t:Date.now()}).catch(()=>{}); }
+function receive(d){
+  if(!d||typeof d!=='object') return;
+  if(hold){ pend=Object.assign(pend||{},d); ack('guardado'); return; }
+  let st=[];
+  if(d.data){ const nd=normData(d.data); const tarde=running && au.currentTime>=LOC_OUT;
+    if(nd && !tarde){ setData(nd); st.push('data'); } else if(nd) st.push('data_tarde'); }
+  if(d.carta){ const c=String(d.carta).toLowerCase().replace('as_','A_').replace(/^a_/,'A_');
+    if(CARTAS.includes(c)){ if(switched){ st.push('carta_tarde'); } else { carta=c; loadCard(c); st.push('carta'); } } }
+  if(st.some(x=>x==='data'||x==='carta')) dot.style.boxShadow='0 0 0 3px #f90';
+  if(d.pend) st.push('pendente');
+  ack(st.join(',')||'invalido'); updInfo();
+}
+const LSC='simpsons2_consumido';
+async function buscarPendente(){
+  if(!/^https?:/.test(cfg.base)) return;
+  try{
+    const ctl=new AbortController(), tm=setTimeout(()=>ctl.abort(),1000);
+    let b=cfg.base; if(!b.endsWith('/')) b+='/';
+    const r=await fetch(b+'pendente',{cache:'no-store',signal:ctl.signal}); clearTimeout(tm);
+    const p=await r.json(); const lim=Date.now()-30*60e3;
+    let cons=0; try{ cons=+(localStorage.getItem(LSC)||0); }catch(e){}
+    const d={pend:1};
+    if(p.data && p.td>lim && p.td>cons) d.data=p.data;
+    if(p.carta && p.tc>lim && p.tc>cons) d.carta=p.carta;
+    if(d.data||d.carta) receive(d);
+  }catch(e){}
+}
+window.__previsao={receive,start,fim,st:()=>({running,switched,paused,carta,loaded})};
+function connect(){
+  try{ if(ably) ably.close(); }catch(e){} ably=chan=null; dot.style.background='#555';
+  if(!cfg.key||!(window.Ably||window.AblyPubSub)) return;
+  try{
+    ably=window.AblyPubSub?AblyPubSub.createClient({key:cfg.key,clientId:'player',echoMessages:false}):new Ably.Realtime({key:cfg.key,clientId:'player',echoMessages:false});
+    ably.connection.on(s=>{ dot.style.background=s.current==='connected'?'#3c3':'#c33'; updInfo(); });
+    chan=ably.channels.get(cfg.ch);
+    Promise.resolve(chan.presence.enter({v:1})).catch(()=>{});
+    chan.subscribe('previsao',m=>receive(m.data));
+  }catch(e){ dot.style.background='#c33'; }
+}
+
+// ===== tela de configuracoes (tecla C) =====
+$('cCard').innerHTML=CARTAS.map(c=>`<option value="${c}">${NOME(c)}</option>`).join('');
+function updInfo(){ $('info').textContent=`Vídeo: ${A.readyState}${A.error?' erro '+A.error.code:''} · Música: ${au.readyState}${au.error?' erro '+au.error.code:''}\nConexão: ${ably?ably.connection.state:'desligada'}\nData: ${data}\nCarta: ${carta?NOME(carta):'nenhuma'}`; }
+function openCfg(){ $('cBase').value=cfg.base; $('cVk').value=cfg.vk; $('cCh').value=cfg.ch; $('cLocal').value=cfg.local; $('cCard').value=cfg.card; $('cDate').value=cfg.date; $('cAuto').value=String(cfg.auto||0);
+  $('cfgBox').style.display='block'; document.body.classList.add('cfg'); updInfo(); }
+$('bClose').onclick=()=>{ $('cfgBox').style.display='none'; document.body.classList.remove('cfg'); };
+$('bSave').onclick=()=>{ const chg=$('cCh').value.trim()!==cfg.ch;
+  cfg.base=$('cBase').value.trim(); cfg.vk=$('cVk').value.trim(); cfg.ch=$('cCh').value.trim()||'relogio:simpsons';
+  cfg.local=$('cLocal').value.trim()||'PARIS - FRANÇA'; cfg.card=$('cCard').value; cfg.auto=+$('cAuto').value; cfg.date=normData($('cDate').value)||'';
+  save(); setData(normData(cfg.date)||hoje()); prep(); if(chg) connect(); $('bClose').onclick(); };
+document.addEventListener('keydown',e=>{
+  if($('cfgBox').style.display==='block'){ if(e.key==='Escape') $('bClose').onclick(); return; }
+  if(e.key==='c'||e.key==='C') openCfg();
+  else if(e.key===' ' && running){ e.preventDefault(); togglePause(); }
+  else if([' ','Enter','PageDown','ArrowRight'].includes(e.key) && !running && !hold) start();
+  else if(e.key==='End' || e.key==='Escape'){ if(running||hold) fim(); }
+  else if(hold && ['ArrowRight','PageDown','ArrowDown',' ','Enter'].includes(e.key)){ e.preventDefault(); fim(); }
+});
+
+function prep(){ A.src='parte_comum.mp4'; au.src='musica_completa.m4a'; A.load(); au.load(); loaded=null; loadCard(carta||padrao()); }
+prep(); connect(); overlay(0); updInfo();
+buscarPendente().finally(()=>{ if(!PPT) return;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{ document.title='SIMPSONS_PPT_PRONTO';
+    const go=()=>setTimeout(start,250); let foi=false; const go1=()=>{ if(foi) return; foi=true; go(); };
+    if(document.visibilityState==='visible') go1(); else { document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') go1(); }); setTimeout(go1,1500); } }));
+});
+}
+</script>
+</body>
+</html>
