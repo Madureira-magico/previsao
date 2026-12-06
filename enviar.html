@@ -199,7 +199,9 @@ async function enviar(msg){
   if(!msg.data && !msg.carta) return;
   pontos(0); ack('Enviando…','#aaa');
   let guardou=false;
-  try{ const r=await fetch(W,{method:'POST',body:JSON.stringify(msg)}); guardou=r.ok; }catch(e){}
+  // fire-and-forget: no iPhone a resposta pode ser bloqueada por CORS; o envio chega mesmo assim.
+  // mode:'no-cors' faz o fetch NAO dar erro por causa da resposta -> se nao caiu a internet, consideramos guardado.
+  try{ await fetch(W,{method:'POST',mode:'no-cors',body:JSON.stringify(msg)}); guardou=true; }catch(e){ guardou=false; }
   if(guardou) pontos(1);
   if(ch && telao){
     pontos(2); ultimo=Date.now();
