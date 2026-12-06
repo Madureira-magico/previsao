@@ -235,7 +235,7 @@ function conectarAbly(){
 }
 /* carrega o Ably DEPOIS, sem bloquear a tela (igual aos apps que funcionam, que nao tem script externo) */
 (function(){ const s=document.createElement('script'); s.src='ably.min.js'; s.async=true; s.onload=conectarAbly; s.onerror=()=>con('net'); (document.head||document.documentElement).appendChild(s); })();
-/* cache proprio: guarda o app dentro do iPhone -> abre instantaneo depois de instalado */
+/* service worker desativado por enquanto (estava atrapalhando o envio no Safari); mantem o de autodesinstalar p/ limpar quem ja instalou */
 if('serviceWorker' in navigator && location.protocol==='https:'){ addEventListener('load',()=>{ navigator.serviceWorker.register('sw-assistente.js').catch(()=>{}); }); }
 
 /* ---------- parsers ---------- */
