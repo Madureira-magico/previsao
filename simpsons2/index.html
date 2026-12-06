@@ -48,7 +48,7 @@ body.playing #dot{display:none}
 <div id="dot"></div>
 <div id="tap">Toque para começar</div>
 <div id="cfgBox">
-  <h2>Configurações <span style="font-weight:400;color:#888;font-size:14px">simpsons2 v1.0</span></h2>
+  <h2>Configurações <span style="font-weight:400;color:#888;font-size:14px">simpsons2 v1.1</span></h2>
   <label>Endereço das cartas (Cloudflare)</label><input id="cBase" placeholder="ex.: https://...workers.dev/">
   <label>Chave das cartas</label><input id="cVk">
   <label>Canal (Ably)</label><input id="cCh">
@@ -127,7 +127,7 @@ function doSwitch(){
   if(B.requestVideoFrameCallback) B.requestVideoFrameCallback(show); else B.addEventListener('playing',show,{once:true});
   const tryPlay=(k)=>B.play().catch(e=>{ if(k<20) setTimeout(()=>tryPlay(k+1),50); }); tryPlay(0);
 }
-function overlay(t){ tarja.style.opacity = (tarjaOk && t>=LOC_IN && t<=LOC_OUT) ? 1 : 0; }   // mostra a tarja so na janela do locutor E com data confirmada (evita piscar valor antigo)
+function overlay(t){ tarja.style.opacity = (tarjaOk && t>=LOC_IN+0.3 && t<=LOC_OUT) ? 1 : 0; }   // mostra a tarja so na janela do locutor, com data confirmada e 0,3s de folga (evita piscar valor antigo na entrada)
 
 let stallT=0, stalled=false, holdSync=0;
 function clock(){
